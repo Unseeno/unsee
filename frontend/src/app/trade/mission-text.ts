@@ -1,16 +1,11 @@
 import type { Mission } from '../belongings.ts'
-import type { MissionReport } from '../mission-reports.ts'
+import { isSold, type MissionReport } from '../mission-reports.ts'
 import { FLOOR_TOLERANCE_PERCENT, triggerPriceOf, type MissionDraft } from '../order.ts'
 import { WETH, type Token } from '../tokens.ts'
 import { describeAmount, formatChange, formatEthPrice, plural, timeLeft } from '../units.ts'
 import { distanceOf } from './draft.ts'
 
 export type ReportedMission = Pick<Mission, 'runs' | 'expiresAt' | 'exitHash' | 'spends' | 'receives'>
-
-/** A sale leaves up to this share of the tokens, because orders trade in steps. */
-const UNSOLD_PERCENT = 1n
-
-const isSold = ({ sale, received = 0n }: MissionReport): boolean => sale !== undefined && sale.sold * 100n >= received * (100n - UNSOLD_PERCENT)
 
 /** Missions pay with WETH. */
 export const lineTitle = ({ spends }: Pick<Mission, 'spends'>): string => (spends.address === WETH.address ? 'Your buy' : 'Your sell')

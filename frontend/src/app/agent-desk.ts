@@ -17,7 +17,7 @@ import { openServer } from './config.ts'
 import { refreshSession } from './credits-desk.ts'
 import { makeSpendable, remember } from './funds.ts'
 import { rangesOfChange } from './history.ts'
-import { reports, type MissionReport, type MissionStatus } from './mission-reports.ts'
+import { isFinal, reports, type MissionReport, type MissionStatus } from './mission-reports.ts'
 import { composeExit, composeMission, totalOf, type MissionDraft } from './order.ts'
 import { cancelSwaps, readCounter, signSwap } from './seaport.ts'
 import { WETH, type Token } from './tokens.ts'
@@ -117,7 +117,7 @@ export async function refreshMissions(): Promise<void> {
   const entries = await Promise.all(
     missions.value.map(async (mission) => {
       const known = reports.value[mission.id]
-      if (known && isFinal(known)) return [mission.id, known] as const
+      if (known && isFinal(mission, known)) return [mission.id, known] as const
       return [mission.id, await report(mission)] as const
     }),
   )
@@ -129,11 +129,6 @@ export async function refreshMissions(): Promise<void> {
   if (missions.value.some((mission) => mission.sentence && isOver(mission))) {
     missions.update((current) => current.map((mission) => (isOver(mission) ? erase(mission) : mission)))
   }
-}
-
-/** The server can know that a mission is done a moment before our node shows its trades. */
-function isFinal({ status, spent }: MissionReport): boolean {
-  return status !== 'active' && (status !== 'done' || spent !== undefined)
 }
 
 /** Fetches the pages written since the last time and opens them here. */
