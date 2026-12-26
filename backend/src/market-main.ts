@@ -75,7 +75,6 @@ const activity =
         client,
         operator: config.OPERATOR_ADDRESS,
         historySeconds: ACTIVITY_DAYS * SECONDS_PER_DAY,
-        ownWallets: config.OWN_WALLETS,
       })
 
 const server = new Hono()

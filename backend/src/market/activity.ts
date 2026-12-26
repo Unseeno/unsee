@@ -36,8 +36,6 @@ interface ActivityOptions {
   /** Settles every mission. An order counts if it names this wallet and this wallet sent the transaction. */
   operator: Address
   historySeconds: number
-  /** Wallets we trade with ourselves. Their trades are shown, but they are not counted as users. */
-  ownWallets: Address[]
 }
 
 /** What people traded through the engine, read from the chain. Ink makes one block each second. */
@@ -72,11 +70,10 @@ export class ActivityIndex {
   /** Undefined until the whole window has been read once. */
   view(): Activity | undefined {
     if (!this.#isComplete) return undefined
-    const isOurs = (wallet: Address) => this.#options.ownWallets.some((own) => isAddressEqual(own, wallet))
     return {
       since: this.#since,
       trades: this.#trades.length,
-      wallets: new Set(this.#trades.map(({ wallet }) => wallet).filter((wallet) => !isOurs(wallet))).size,
+      wallets: new Set(this.#trades.map(({ wallet }) => wallet)).size,
       eth: this.#trades.reduce((sum, { eth }) => sum + eth, 0),
       recent: this.#trades.slice(-RECENT_TRADES).reverse().map(({ wallet: _, ...trade }) => trade),
     }

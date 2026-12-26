@@ -114,7 +114,7 @@ The browser verifies the enclave itself. Intel and NVIDIA refuse requests from w
 - **Logos** pass through this server, so the host of a picture never learns who looks at which coin.
 - One transaction is shown as one trade, by its balance. Some tokens buy themselves back while a holder sells, which would otherwise look like a purchase by the seller.
 - **The mood on X** (`mood.ts`) comes from Grok's X search if `GROK_API_KEY` is set. It is asked about the market and the six most traded coins, at most every four hours and only while somebody reads `/market/mood`. One question costs about $0.15. Only numbers are taken from the answer, because its words come from strangers. A coin with fewer than three posts has no mood.
-- **The explorer page** shows the trades the engine settled in the last 30 days (`activity.ts`). They are Seaport orders with our operator as their zone. Which orders count comes from the calls the operator sent, because a hostile token could settle others in the same transaction. Wallets are counted and not listed. Trades from `OWN_WALLETS`, which are ours, are shown, but those wallets are not counted, and the page says so.
+- **The explorer page** shows the trades the engine settled in the last 30 days (`activity.ts`). They are Seaport orders with our operator as their zone. Which orders count comes from the calls the operator sent, because a hostile token could settle others in the same transaction. Wallets are counted and not listed. The page says that our own trades are included.
 - It answers `/market/coins`, `/market/pools/:id?frame=15m`, `/market/mood`, `/market/activity` and `/market/logos/:address`. Requests are not logged.
 
 ## Blind table

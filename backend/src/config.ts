@@ -56,12 +56,6 @@ const marketSettings = z.object({
   GROK_API_KEY: optional(z.string()),
   /** Its trades are the ones on the explorer page, which stays empty without it. */
   OPERATOR_ADDRESS: optional(address),
-  /** The wallets we test with, separated by commas. Their trades don't count as usage. */
-  OWN_WALLETS: z
-    .string()
-    .default('')
-    .transform((list) => list.split(',').filter((entry) => entry.trim() !== ''))
-    .pipe(z.array(address)),
 })
 
 const engineSettings = sharedSettings.extend({
