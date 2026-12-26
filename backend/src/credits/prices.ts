@@ -5,6 +5,8 @@ import { poolIdOf, type PoolKey } from '../chain/pools.ts'
 import { AppError } from '../errors.ts'
 
 const WINDOW_MS = 10 * 60_000
+/** Samples come every minute. After a longer silence nobody knows what the price did meanwhile. */
+const LONGEST_GAP_MS = 3 * 60_000
 
 interface PriceFeedOptions {
   db: DatabaseSync
@@ -22,10 +24,16 @@ interface Sample {
   watchedSince: number
 }
 
+interface SampleRow {
+  time: number
+  watched_since: number
+  sqrt_price: string
+}
+
 /**
  * Prices credits from Uniswap pools. It charges the highest amount seen in the last ten minutes,
- * so pushing a pool price up for a moment does not buy cheap credits. The samples survive a restart.
- * After a longer gap there are none, so it refuses ETH and the project token until the warm-up is over.
+ * so pushing a pool price up for a moment does not buy cheap credits. The samples survive a quick
+ * restart. After a longer gap it refuses ETH and the project token until the warm-up is over.
  */
 export class PriceFeed {
   readonly #options: PriceFeedOptions
@@ -59,20 +67,21 @@ export class PriceFeed {
 
   async #settledSqrtPrice(poolId: Hex): Promise<bigint> {
     const samples = await this.#recentSamples(poolId)
-    if (this.#now() - samples[0]!.watchedSince < this.#options.warmUpMs) {
+    if (this.#now() - samples.at(-1)!.watchedSince < this.#options.warmUpMs) {
       throw new AppError(503, 'PRICES_NOT_READY', 'Prices are being collected. Try again in a few minutes or pay with a stablecoin')
     }
     return samples.reduce((highest, { sqrtPrice }) => (sqrtPrice > highest ? sqrtPrice : highest), 0n)
   }
 
-  /** Takes a sample and returns it with those of the last ten minutes. */
+  /** Takes a sample and returns it after those of the last ten minutes. */
   async #recentSamples(poolId: Hex): Promise<Sample[]> {
     const { db, readSqrtPrice } = this.#options
     const sqrtPrice = await readSqrtPrice(poolId)
     const time = this.#now()
     db.prepare('DELETE FROM price_samples WHERE time <= ?').run(time - WINDOW_MS)
-    const rows = db.prepare('SELECT sqrt_price, watched_since FROM price_samples WHERE pool_id = ?').all(poolId) as { sqrt_price: string; watched_since: number }[]
-    const watchedSince = rows[0]?.watched_since ?? time
+    const rows = db.prepare('SELECT time, watched_since, sqrt_price FROM price_samples WHERE pool_id = ? ORDER BY time').all(poolId) as unknown as SampleRow[]
+    const newest = rows.at(-1)
+    const watchedSince = newest && time - newest.time <= LONGEST_GAP_MS ? newest.watched_since : time
     db.prepare('INSERT INTO price_samples (pool_id, time, watched_since, sqrt_price) VALUES (?, ?, ?, ?)').run(poolId, time, watchedSince, String(sqrtPrice))
     return [...rows.map((row) => ({ sqrtPrice: BigInt(row.sqrt_price), watchedSince: row.watched_since })), { sqrtPrice, watchedSince }]
   }

@@ -18,6 +18,14 @@ let db: ReturnType<typeof openDatabase>
 const createFeed = (warmUpMs: number) =>
   new PriceFeed({ db, readSqrtPrice: async (poolId) => sqrtPrices.get(poolId)!, projectPool, warmUpMs, now: () => now })
 
+/** Lets time pass while the feed samples every minute. */
+async function watch(watched: PriceFeed, minutes: number): Promise<void> {
+  for (let minute = 0; minute < minutes; minute++) {
+    now += 60_000
+    await watched.sample()
+  }
+}
+
 beforeEach(() => {
   now = 0
   db = openDatabase(':memory:')
@@ -62,23 +70,36 @@ test('after a start it takes stablecoins only, until it has watched the pools lo
   await restarted.sample()
   assert.equal(await restarted.amountFor(STABLECOINS[0]!, 5), 5n)
 
-  now += 5 * 60_000
-  await restarted.sample()
+  await watch(restarted, 9)
   await assert.rejects(restarted.amountFor(zeroAddress, 5), { status: 503, code: 'PRICES_NOT_READY' })
   await assert.rejects(restarted.amountFor(projectToken, 5), { status: 503, code: 'PRICES_NOT_READY' })
 
-  now += 5 * 60_000
+  await watch(restarted, 1)
   assert.equal(await restarted.amountFor(zeroAddress, 2_500_000_000), parseEther('1'))
   assert.equal(await restarted.amountFor(projectToken, 2_500_000_000), parseEther('10000'))
 })
 
 test('a quick restart keeps what it has seen, both the warm-up and the highest price', async () => {
-  await createFeed(5 * 60_000).sample()
-  now += 5 * 60_000
+  const first = createFeed(5 * 60_000)
+  await first.sample()
+  await watch(first, 4)
+  now += 60_000
   sqrtPrices.set(poolIdOf(projectPool), 50n * Q96)
   const restarted = createFeed(5 * 60_000)
   assert.equal(await restarted.amountFor(zeroAddress, 2_500_000_000), parseEther('1'))
   assert.equal(await restarted.amountFor(projectToken, 2_500_000_000), parseEther('10000'))
+})
+
+test('a longer stop starts the warm-up again, even while old samples still count', async () => {
+  const first = createFeed(5 * 60_000)
+  await first.sample()
+  await watch(first, 5)
+  now += 9 * 60_000
+  sqrtPrices.set(poolIdOf(projectPool), 50n * Q96)
+  const restarted = createFeed(5 * 60_000)
+  await assert.rejects(restarted.amountFor(projectToken, 5), { code: 'PRICES_NOT_READY' })
+  await watch(restarted, 2)
+  await assert.rejects(restarted.amountFor(projectToken, 5), { code: 'PRICES_NOT_READY' })
 })
 
 test('a pool that was not watched yet needs its own warm-up', async () => {
