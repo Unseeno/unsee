@@ -133,11 +133,10 @@ export class CoinDirectory {
     if (names.some(isDisguised)) return true
     if (!project) return false
     const [name, symbol] = [project.name.toLowerCase(), project.symbol.toLowerCase()]
-    // A dollar sign decorates a ticker or stands for an S.
-    return names.flatMap((text) => [text.replaceAll('$', ''), text.replaceAll('$', 's')]).some((text) => {
-      const words = plainWords(text)
+    const [hasName, isSymbol] = [new RegExp(spelled(name)), new RegExp(`^\\$*${spelled(symbol)}\\$*$`)]
+    return names.map(plainWords).some((words) => {
       const joined = words.join('')
-      return joined.includes(name) || joined === symbol || words.includes(symbol)
+      return hasName.test(joined) || isSymbol.test(joined) || words.some((word) => isSymbol.test(word))
     })
   }
 
@@ -208,7 +207,12 @@ function plainWords(text: string): string[] {
     .toLowerCase()
     .replaceAll(/\p{M}/gu, '')
     .replaceAll(/./gu, (letter) => LOOKALIKES[letter] ?? letter)
-    .split(/[^\p{L}\p{N}]+/u)
+    .split(/[^\p{L}\p{N}$]+/u)
+}
+
+/** A pattern for a word in which a dollar sign may stand for an S or decorate any other place. */
+function spelled(word: string): string {
+  return [...word].map((letter) => (letter === 's' ? '[s$]' : letter)).join('\\$*')
 }
 
 /** Anyone can name a token anything, including characters that turn text around or hide it. */
