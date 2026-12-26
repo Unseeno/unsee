@@ -86,7 +86,9 @@ function Diary({ mission, isWorking }: { mission: Mission; isWorking: boolean })
   const showsAll = useSignal(false)
   // Once more after the end, for the last page.
   useRefresh(() => refreshDiary(mission), DIARY_SECONDS, [isWorking])
-  const pages = (diaries.value[mission.id] ?? []).toReversed()
+  const known = diaries.value[mission.id]
+  if (!known) return isWorking ? <p class="hint">Fetching its diary…</p> : null
+  const pages = known.toReversed()
   if (pages.length === 0) return isWorking ? <p class="hint">It is having its first look at the market.</p> : null
   return (
     <div class="diary">

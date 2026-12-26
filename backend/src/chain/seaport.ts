@@ -1,4 +1,4 @@
-import { encodeFunctionData, hashStruct, isAddressEqual, parseAbi, zeroAddress, zeroHash, type Address, type Hex } from 'viem'
+import { decodeFunctionData, encodeFunctionData, hashStruct, isAddressEqual, parseAbi, zeroAddress, zeroHash, type Address, type Hex } from 'viem'
 import { ink } from 'viem/chains'
 import { SEAPORT } from './addresses.ts'
 import type { InkClient } from './client.ts'
@@ -129,6 +129,20 @@ export function encodeSettlement(swap: Swap, signature: Hex, recipient: Address,
     extraData: '0x' as const,
   }
   return encodeFunctionData({ abi: seaportAbi, functionName: 'fulfillAdvancedOrder', args: [order, [], zeroHash, recipient] })
+}
+
+/** What a settlement moves: the reverse of `encodeSettlement`. */
+export function decodeSettlement(data: Hex): Pick<Swap, 'offerer' | 'settler' | 'gives' | 'wants'> {
+  const { functionName, args } = decodeFunctionData({ abi: seaportAbi, data })
+  if (functionName !== 'fulfillAdvancedOrder') throw new Error('Not a settlement')
+  const [{ parameters, numerator, denominator }] = args
+  const partOf = ({ token, startAmount }: { token: Address; startAmount: bigint }) => ({ token, amount: (startAmount * numerator) / denominator })
+  return {
+    offerer: parameters.offerer,
+    settler: parameters.zone,
+    gives: partOf(parameters.offer[0]!),
+    wants: parameters.consideration.map((item) => ({ ...partOf(item), recipient: item.recipient })),
+  }
 }
 
 export async function readSettlement(client: InkClient, hash: Hex, blockNumber?: bigint): Promise<{ isCancelled: boolean; filled: Fraction }> {

@@ -721,18 +721,18 @@ main > .proof {
   color: var(--black);
 }
 
-.proof dl {
+.proof > dl {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.5rem 4vw;
   margin: clamp(2rem, 4vw, 4rem) 0 0;
 }
 
-.proof dt {
+.proof > dl dt {
   font-size: var(--copy);
 }
 
-.proof dd {
+.proof > dl dd {
   min-height: 1em;
   margin: 0;
   font: 400 clamp(2.75rem, 9vw, 9rem) / 1 var(--display);
@@ -768,7 +768,59 @@ main > .proof {
   color: inherit;
 }
 
+.proof :is(th, td):last-child {
+  padding-right: 0;
+  text-align: right;
+}
+
+.proof td button {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.proof tr:has([aria-expanded='true']) td {
+  border-bottom-color: transparent;
+}
+
+.proof .details td {
+  padding-top: 0;
+  text-align: left;
+}
+
+.details dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 2rem;
+  margin: 0 0 1.5rem;
+}
+
+.details dt {
+  font-weight: 700;
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (width < 40rem) {
+  .proof > dl {
+    grid-template-columns: auto auto 1fr;
+    column-gap: 1.5rem;
+  }
+
+  .proof > dl dd {
+    font-size: 2.5rem;
+  }
+
   .proof :is(th, td) {
     padding-right: 0.5rem;
     font-size: 1rem;

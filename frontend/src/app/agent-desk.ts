@@ -155,7 +155,7 @@ export async function refreshDiary({ id, diaryKeys }: Mission): Promise<void> {
   const { pages } = await openServer().api.get<{ pages: DiaryPage[] }>(`/agent/jobs/${id}/diary?after=${known.length}`)
   const entries = await Promise.all(pages.map(({ ciphertext }) => openPage(diaryKeys, ciphertext)))
   // A second refresh may have been faster.
-  if (entries.length > 0 && (diaries.value[id]?.length ?? 0) === known.length) diaries.value = { ...diaries.value, [id]: [...known, ...entries] }
+  if ((diaries.value[id]?.length ?? 0) === known.length && (entries.length > 0 || !diaries.value[id])) diaries.value = { ...diaries.value, [id]: [...known, ...entries] }
 }
 
 async function openPage(keys: SealKeys, ciphertext: DiaryPage['ciphertext']): Promise<DiaryEntry> {

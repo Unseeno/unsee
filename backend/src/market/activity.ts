@@ -1,8 +1,9 @@
-import { formatEther, getAbiItem, isAddressEqual, type Address, type Hex } from 'viem'
+import { decodeFunctionData, erc20Abi, formatEther, getAbiItem, isAddressEqual, parseEventLogs, type Address, type Hex, type Log } from 'viem'
+import { batchAccountAbi } from '../chain/abis.ts'
 import { SEAPORT, WETH } from '../chain/addresses.ts'
 import type { InkClient } from '../chain/client.ts'
 import { mapLimited } from '../concurrency.ts'
-import { seaportAbi } from '../chain/seaport.ts'
+import { decodeSettlement, seaportAbi } from '../chain/seaport.ts'
 
 const BLOCKS_PER_READ = 10_000
 /** Lets a block settle on every node behind the RPC address before it is read. */
@@ -15,6 +16,8 @@ export interface SettledTrade {
   time: number
   side: 'buy' | 'sell'
   token: Address
+  /** In the token's smallest unit. Too big for a number. */
+  amount: string
   eth: number
 }
 
@@ -88,24 +91,35 @@ export class ActivityIndex {
       toBlock: BigInt(to),
       strict: true,
     })
-    const others = logs.filter(({ args }) => !ownWallets.some((own) => isAddressEqual(own, args.offerer)))
-    // Anybody can name the operator in an order and settle it themselves.
-    const senders = await mapLimited(others, PARALLEL_READS, async ({ transactionHash: hash }) => (await client.getTransaction({ hash })).from)
-    const settled = others.filter((_, index) => isAddressEqual(senders[index]!, operator))
-    for (const { args, blockNumber, transactionHash } of settled) {
-      const [given] = args.offer
-      const [wanted] = args.consideration
-      if (!given || !wanted) continue
-      const isBuy = isAddressEqual(given.token, WETH)
-      const wei = isBuy ? given.amount : args.consideration.reduce((sum, { amount }) => sum + amount, 0n)
-      this.#trades.push({
-        hash: transactionHash,
-        time: genesisTime + Number(blockNumber),
-        side: isBuy ? 'buy' : 'sell',
-        token: isBuy ? wanted.token : given.token,
-        eth: Number(formatEther(wei)),
-        wallet: args.offerer,
-      })
-    }
+    const blocks = new Map(logs.map(({ transactionHash, blockNumber }) => [transactionHash, blockNumber]))
+    const trades = await mapLimited([...blocks], PARALLEL_READS, async ([hash, blockNumber]) => {
+      const [{ from: sender, input }, { logs: events }] = await Promise.all([client.getTransaction({ hash }), client.getTransactionReceipt({ hash })])
+      // Anybody can name the operator in an order and settle it themselves.
+      const settlements = isAddressEqual(sender, operator) ? settlementsIn(input) : []
+      return settlements
+        .filter(({ settler, offerer }) => isAddressEqual(settler, operator) && !ownWallets.some((own) => isAddressEqual(own, offerer)))
+        .map((settlement) => ({ hash, time: genesisTime + Number(blockNumber), wallet: settlement.offerer, ...tradeOf(settlement, events) }))
+    })
+    this.#trades.push(...trades.flat())
   }
+}
+
+type Settlement = ReturnType<typeof decodeSettlement>
+
+/** Reads the engine's own calls. Tokens run code during a trade, so Seaport's events in it need not be the engine's. */
+function settlementsIn(batch: Hex): Settlement[] {
+  const { functionName, args } = decodeFunctionData({ abi: batchAccountAbi, data: batch })
+  if (functionName !== 'executeBatch') return []
+  return args[0].filter(({ target }) => isAddressEqual(target, SEAPORT)).map(({ data }) => decodeSettlement(data))
+}
+
+function tradeOf({ offerer, gives, wants }: Settlement, events: Log[]): Pick<SettledTrade, 'side' | 'token' | 'amount' | 'eth'> {
+  const { token } = wants[0]!
+  // The order only names the least it accepts. The pool pays the rest straight to the wallet.
+  const received = parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', logs: events, args: { to: offerer } })
+    .filter(({ address }) => isAddressEqual(address, token))
+    .reduce((sum, { args }) => sum + args.value, 0n)
+  return isAddressEqual(gives.token, WETH)
+    ? { side: 'buy', token, amount: String(received), eth: Number(formatEther(gives.amount)) }
+    : { side: 'sell', token: gives.token, amount: String(gives.amount), eth: Number(formatEther(received)) }
 }

@@ -1,6 +1,6 @@
 import { useSignal } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
-import { askModel, conversation, readModels, type Exchange, type Model } from '../chat-desk.ts'
+import { askModel, conversation, nameOf, prepareModel, readModels, type Exchange, type Model } from '../chat-desk.ts'
 import { sessionCredits } from '../credits-desk.ts'
 import { Desk, MissingCredits, Problem, useAction } from '../parts.tsx'
 
@@ -26,6 +26,9 @@ function Conversation() {
       model.value = models.value[0]?.id ?? ''
     })
   }, [])
+  const canAsk = !!sessionCredits.value
+  // A failure shows once there is a question.
+  useEffect(() => void (canAsk && model.value && prepareModel(model.value).catch(() => {})), [canAsk, model.value])
   useEffect(() => end.current?.scrollIntoView({ block: 'nearest' }), [exchanges.at(-1)?.answer])
 
   const send = () => {
@@ -34,7 +37,7 @@ function Conversation() {
     question.value = ''
     void run(async () => {
       try {
-        await askModel(model.value, text)
+        await askModel([model.value, ...models.value.map(({ id }) => id).filter((id) => id !== model.value)], text)
       } catch (error) {
         question.value = text
         throw error
@@ -60,16 +63,21 @@ function Conversation() {
       </div>
       <div class="exchanges" aria-live="polite">
         {exchanges.length === 0 && <p class="opener">Ask what you wouldn’t type into a search box.</p>}
-        {exchanges.map(({ question, answer }, index) => (
+        {exchanges.map(({ question, answer, model, wanted }, index) => (
           <article key={index}>
             <p class="question">{question}</p>
+            {model !== wanted && (
+              <p class="hint">
+                {nameOf(wanted)} is busy or couldn’t prove its enclave, so {nameOf(model)} takes over.
+              </p>
+            )}
             <p class="answer">{answer.trimStart() || 'Checking the enclave, then thinking…'}</p>
           </article>
         ))}
         <div ref={end} />
       </div>
       <Problem>{problem.value}</Problem>
-      {sessionCredits.value ? (
+      {canAsk ? (
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -111,7 +119,7 @@ function ServerView() {
           {exchanges.map((exchange, index) => (
             <li key={index}>
               <span>
-                <SealedWords text={exchange.question} />A sealed question for {exchange.model.split('/')[1]}
+                <SealedWords text={exchange.question} />A sealed question for {nameOf(exchange.model)}
                 {exchange.cost !== undefined && `, ${exchange.cost.toFixed(4)} credits`}
               </span>
               <span class="proof">{proofText(exchange.proof)}</span>

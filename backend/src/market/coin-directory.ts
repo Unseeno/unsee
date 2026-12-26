@@ -132,8 +132,12 @@ export class CoinDirectory {
     const names = [coin.name, coin.symbol]
     if (names.some(isDisguised)) return true
     if (!project) return false
-    const [name, symbol] = [plain(project.name), plain(project.symbol)]
-    return names.map(plain).some((text) => text.includes(name) || text === symbol)
+    const [name, symbol] = [project.name.toLowerCase(), project.symbol.toLowerCase()]
+    return names.some((text) => {
+      const words = plainWords(text)
+      const joined = words.join('')
+      return joined.includes(name) || joined === symbol || words.includes(symbol)
+    })
   }
 
   #remember(coin: Coin): void {
@@ -193,15 +197,17 @@ function isDisguised(text: string): boolean {
   return mixes || /[\p{Script=Cherokee}\p{Script=Lisu}]/u.test(text)
 }
 
-const DIGITS_AS_LETTERS: Record<string, string> = { 0: 'o', 3: 'e', 5: 's' }
+/** What people put in place of the letters in our name. */
+const LOOKALIKES: Record<string, string> = { 0: 'o', 3: 'e', 5: 's', $: 's', ᴜ: 'u', ɴ: 'n', ꜱ: 's', ᴇ: 'e', ᴏ: 'o' }
 
-/** What is left of a name for a hasty reader: no accents, signs, capitals or digits in place of letters. */
-function plain(text: string): string {
+/** A name as a hasty reader takes it in: without accents, capitals or lookalikes. */
+function plainWords(text: string): string[] {
   return text
     .normalize('NFKD')
     .toLowerCase()
-    .replaceAll(/[^\p{L}\p{N}]/gu, '')
-    .replaceAll(/[035]/g, (digit) => DIGITS_AS_LETTERS[digit]!)
+    .replaceAll(/\p{M}|^\$/gu, '')
+    .replaceAll(/./gu, (letter) => LOOKALIKES[letter] ?? letter)
+    .split(/[^\p{L}\p{N}]+/u)
 }
 
 /** Anyone can name a token anything, including characters that turn text around or hide it. */

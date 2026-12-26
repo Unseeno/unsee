@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseEther, type Address, type Hex } from 'viem'
-import { WETH } from '../src/chain/addresses.ts'
+import { encodeEventTopics, encodeFunctionData, erc20Abi, getAddress, parseEther, toHex, type Address, type Hex } from 'viem'
+import { batchAccountAbi } from '../src/chain/abis.ts'
+import { SEAPORT, WETH } from '../src/chain/addresses.ts'
 import type { InkClient } from '../src/chain/client.ts'
+import { encodeSettlement, type Swap } from '../src/chain/seaport.ts'
 import { ActivityIndex } from '../src/market/activity.ts'
 
 const OPERATOR: Address = '0x00000000000000000000000000000000000000f1'
-const COIN: Address = '0x00000000000000000000000000000000000000c1'
-const ALICE: Address = '0x00000000000000000000000000000000000A11ce'
+const COIN = getAddress('0x00000000000000000000000000000000000000c1')
+const ALICE: Address = '0x00000000000000000000000000000000000a11ce'
 const OURS: Address = '0x00000000000000000000000000000000000000d1'
 const HEAD_TIME = 1_790_000_000
 const DAY = 86_400
@@ -19,27 +21,54 @@ interface FakeTrade {
   sender?: Address
   gives: [Address, bigint]
   gets: [Address, bigint]
+  /** How much of the order is settled. */
+  fraction?: [bigint, bigint]
+  /** What the pool paid on top of the order's minimum. */
+  bonus?: bigint
+  /** A log that the order in the transaction doesn't explain, as a hostile token could cause. */
+  isStray?: boolean
+}
+
+function inputOf({ user = ALICE, gives, gets, fraction = [1n, 1n], isStray }: FakeTrade): Hex {
+  const swap: Swap = {
+    offerer: user,
+    settler: OPERATOR,
+    gives: { token: gives[0], amount: gives[1] },
+    wants: [{ token: gets[0], amount: gets[1], recipient: user }],
+    isDivisible: true,
+    deadline: 2n ** 40n,
+    counter: 0n,
+    salt: '0x01',
+  }
+  const settlement = encodeSettlement(swap, '0x', OPERATOR, { numerator: fraction[0], denominator: fraction[1] })
+  const calls = isStray ? [] : [{ target: SEAPORT, value: 0n, data: settlement }]
+  return encodeFunctionData({ abi: batchAccountAbi, functionName: 'executeBatch', args: [calls] })
 }
 
 function chainWith(trades: FakeTrade[], head = 5_000_000) {
   const chain = { head, isDown: false, queries: [] as { from: number; to: number; zone: Address }[] }
   const client = {
-    getTransaction: async ({ hash }: { hash: Hex }) => ({ from: trades.find(({ block }) => hashOf(block) === hash)!.sender ?? OPERATOR }),
     getBlock: async () => ({ number: BigInt(chain.head), timestamp: BigInt(HEAD_TIME + chain.head - head) }),
+    getTransaction: async ({ hash }: { hash: Hex }) => {
+      const trade = trades.find(({ block }) => hashOf(block) === hash)!
+      return { from: trade.sender ?? OPERATOR, input: inputOf(trade) }
+    },
+    getTransactionReceipt: async ({ hash }: { hash: Hex }) => {
+      const { user = ALICE, gets, fraction = [1n, 1n], bonus = 0n } = trades.find(({ block }) => hashOf(block) === hash)!
+      const paid = (to: Address, amount: bigint, token = gets[0]) => ({
+        address: token,
+        topics: encodeEventTopics({ abi: erc20Abi, eventName: 'Transfer', args: { from: OPERATOR, to } }),
+        data: toHex(amount, { size: 32 }),
+      })
+      const minimum = (gets[1] * fraction[0]) / fraction[1]
+      return { logs: [paid(user, minimum), paid(user, bonus), paid(OPERATOR, 1_000n), paid(user, 1_000n, OPERATOR)] }
+    },
     getLogs: async ({ args, fromBlock, toBlock }: { args: { zone: Address }; fromBlock: bigint; toBlock: bigint }) => {
       if (chain.isDown) throw new Error('RPC is down')
       chain.queries.push({ from: Number(fromBlock), to: Number(toBlock), zone: args.zone })
       return trades
         .filter(({ block }) => block >= fromBlock && block <= toBlock)
-        .map(({ block, user = ALICE, gives, gets }) => ({
-          blockNumber: BigInt(block),
-          transactionHash: hashOf(block),
-          args: {
-            offerer: user,
-            offer: [{ token: gives[0], amount: gives[1] }],
-            consideration: [{ token: gets[0], amount: gets[1], recipient: user }],
-          },
-        }))
+        .map(({ block }) => ({ blockNumber: BigInt(block), transactionHash: hashOf(block) }))
     },
   } as unknown as InkClient
   return { chain, client }
@@ -61,8 +90,8 @@ test('adds up what the engine settled, newest first and without wallets', async 
     wallets: 1,
     eth: 1.2,
     recent: [
-      { hash: hashOf(4_999_900), time: HEAD_TIME - 100, side: 'sell', token: COIN, eth: 0.7 },
-      { hash: hashOf(4_999_000), time: HEAD_TIME - 1_000, side: 'buy', token: COIN, eth: 0.5 },
+      { hash: hashOf(4_999_900), time: HEAD_TIME - 100, side: 'sell', token: COIN, amount: '100', eth: 0.7 },
+      { hash: hashOf(4_999_000), time: HEAD_TIME - 1_000, side: 'buy', token: COIN, amount: '100', eth: 0.5 },
     ],
   })
   assert.ok(chain.queries.every(({ zone, from, to }) => zone === OPERATOR && to - from < 10_000))
@@ -76,6 +105,29 @@ test("leaves out our own wallets' trades", async () => {
 
 test('ignores orders that only name the engine but were settled by somebody else', async () => {
   const index = indexOf(chainWith([{ block: 4_999_000, sender: ALICE, gives: [WETH, parseEther('900')], gets: [COIN, 1n] }]).client)
+  await index.sync()
+  assert.equal(index.view()!.trades, 0)
+})
+
+test('counts only the part of an order that was settled', async () => {
+  const index = indexOf(chainWith([{ block: 4_999_000, gives: [WETH, parseEther('1')], gets: [COIN, 100n], fraction: [1n, 4n] }]).client)
+  await index.sync()
+  const [trade] = index.view()!.recent
+  assert.deepEqual([trade!.eth, trade!.amount], [0.25, '25'])
+})
+
+test('shows what arrived in the wallet, which is more than the least the order accepts', async () => {
+  const trades: FakeTrade[] = [
+    { block: 4_999_000, gives: [WETH, parseEther('1')], gets: [COIN, 100n], bonus: 20n },
+    { block: 4_999_001, gives: [COIN, 100n], gets: [WETH, parseEther('1')], bonus: parseEther('0.5') },
+  ]
+  const index = indexOf(chainWith(trades).client)
+  await index.sync()
+  assert.deepEqual(index.view()!.recent.map(({ amount, eth }) => [amount, eth]), [['100', 1.5], ['120', 1]])
+})
+
+test('ignores orders that something else settled during a trade of the engine', async () => {
+  const index = indexOf(chainWith([{ block: 4_999_000, isStray: true, gives: [WETH, parseEther('900')], gets: [COIN, 1n] }]).client)
   await index.sync()
   assert.equal(index.view()!.trades, 0)
 })
