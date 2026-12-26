@@ -5,12 +5,14 @@ import { inspectToken, prepareMission, sendMission, type ReadyMission } from './
 import { waitingBuys, type WaitingBuy } from './belongings.ts'
 import { browserStorage } from './browser-storage.ts'
 import { readBalance } from './chain.ts'
-import { amountFrom, pauseBefore, splitAmount, spreadOut, stillToSend, type Held } from './new-wallets.ts'
+import { amountFrom, departureOf, momentsFor, pauseUntil, splitAmount, spreadOut, stillToSend, type Held } from './new-wallets.ts'
 import { SMALL_TRADE, totalOf, type MissionDraft } from './order.ts'
 import { cancelSwaps } from './seaport.ts'
 import { ETH, WETH, type Token } from './tokens.ts'
 import { describeMission } from './trade/mission-text.ts'
 import { addFreshWallets, explain } from './wallet.ts'
+
+const SECONDS_BETWEEN_LOOKS = 5
 
 /** What each wallet has received so far. */
 export const received = signal<Record<Address, Held>>({})
@@ -22,9 +24,11 @@ export const leaving = signal<Address | undefined>(undefined)
 /** Makes a wallet for every part of a buy. Nothing trades before money arrives. */
 export async function waitInNewWallets(draft: MissionDraft, count: number, coin: Token, price: bigint): Promise<void> {
   const shares = splitAmount(draft.amount, count)
+  const moments = momentsFor(count)
   const added = addFreshWallets(count).map((wallet, index): WaitingBuy => {
     const share = { ...draft, amount: shares[index]! }
-    return { wallet, coin, draft: count > 1 ? spreadOut(share) : share, price, pause: pauseBefore(count) }
+    const moment = moments[index]!
+    return { wallet, coin, draft: count > 1 ? spreadOut(share, moment) : share, price, pause: pauseUntil(moment) }
   })
   waitingBuys.update((current) => [...added, ...current])
   // Nobody should send money to a key that a crash could still erase.
@@ -36,11 +40,27 @@ export async function sendFundedBuys(): Promise<void> {
   const waiting = waitingBuys.value
   if (waiting.length === 0) return
   received.value = Object.fromEntries(await Promise.all(waiting.map(async ({ wallet }) => [wallet, await lookInto(wallet)] as const)))
-  for (const { wallet, draft, pause, leavesAt = Date.now() + pause * 1_000 } of waiting) {
+  for (const buy of waiting) {
+    const { wallet, draft } = buy
     if (failures.value[wallet] || stillToSend(totalOf(draft), received.value[wallet]!) > 0n) continue
+    const leavesAt = departureOf(buy, Date.now())
     change(wallet, { leavesAt })
     if (leavesAt <= Date.now()) await sendBuy(wallet)
   }
+}
+
+/** Goes on while the tab is in the background, because that is where it is while someone visits their exchange. */
+export function watchWaitingBuys(): () => void {
+  let isRunning = false
+  const look = async () => {
+    if (isRunning) return
+    isRunning = true
+    await sendFundedBuys().catch(() => {})
+    isRunning = false
+  }
+  void look()
+  const timer = setInterval(look, SECONDS_BETWEEN_LOOKS * 1_000)
+  return () => clearInterval(timer)
 }
 
 /** Buys for what is there, when an exchange kept its fee or someone changed their mind. */

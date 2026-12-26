@@ -16,7 +16,7 @@ export function WaitingList() {
       <h2>Waiting for money</h2>
       <p>
         Withdraw straight from an exchange, on the Ink network, one withdrawal for each wallet. Keep this page open: every buy leaves on its own once its
-        money is here. <a href="#credits/backup">Save a backup</a> first, because the keys are only in this browser.
+        money is here. <a href="#credits/backup">Save a backup</a> first, because the keys are only in this browser. <a href="/docs/#private">Read the guide</a>
       </p>
       <ul>
         {waitingBuys.value.map((buy) => (

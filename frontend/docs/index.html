@@ -11,6 +11,7 @@
     <main id="main" class="docs">
       <nav class="contents" aria-label="On this page">
         <a href="#start">Start here</a>
+        <a href="#private">Trade privately</a>
         <a href="#wallet">Fresh wallets</a>
         <a href="#credits">Credits</a>
         <a href="#agent">Private agent</a>
@@ -48,11 +49,52 @@
           <p>You need some ETH on Ink, and either a <a href="#wallet">fresh wallet</a> or one of your own, such as MetaMask, Rabby or Kraken Wallet.</p>
         </section>
 
+        <section id="private">
+          <h2>Trade without being recognised</h2>
+          <p>Every trade on Ink is public, with its wallet and its amount. No app can change that. What you can keep to yourself is that the wallet is yours, how much you trade in total, and what you are waiting for. This is how.</p>
+          <h3>Before you start</h3>
+          <ol>
+            <li>Load <a href="#credits">credits</a>. A plain order costs credits for each wallet and each day it may wait. Credits don’t show which orders you spent them on.</li>
+            <li>Look up the smallest ETH withdrawal your exchange allows on the Ink network. Every wallet gets a withdrawal of its own, so each part has to be bigger than that.</li>
+          </ol>
+          <h3>Buy</h3>
+          <ol>
+            <li>Open a coin in the <a href="/app/#trade">Trade room</a>, choose Buy and type the amount you want to spend in total.</li>
+            <li>In the list under the amount, choose a new wallet, or split the buy over 2, 3 or 5 of them. More wallets hide the total better, and cost more credits and withdrawal fees.</li>
+            <li>Choose when to buy, and if you like, where to sell again. Then press the button and read what stays with you and what others will see.</li>
+            <li><a href="/app/#credits/backup">Save a backup</a> before you send any money. The keys of the new wallets are only in this browser.</li>
+            <li>The list “Waiting for money” shows an address and an amount for each wallet. Withdraw exactly that amount from your exchange, one withdrawal for each address. On Kraken, pick “ETH - Ink”. If less arrives because of a fee, send the rest or press “Buy with what is here”.</li>
+            <li>Keep the page open. When you split a buy, each part leaves up to 15 minutes after its money arrives, at a time of its own. A card that moved to “Your missions” is with our engine, and you can close the page.</li>
+          </ol>
+          <h3>Sell</h3>
+          <ol>
+            <li>On the finished buy, press “Open its wallet”. The app now acts as that wallet.</li>
+            <li>Choose Sell. Do this for each wallet at a different time, and not all on the same day if you can wait.</li>
+            <li>To take the money out, send it from each wallet to the exchange separately. Ask the exchange for a new deposit address each time. Wallets that pay into the same address can be connected.</li>
+          </ol>
+          <h3>What gives you away</h3>
+          <ul>
+            <li>Paying a new wallet from one that people know, or paying two new wallets from the same address of yours.</li>
+            <li>Gathering coins or ETH from several of them in one place.</li>
+            <li>Telling anyone one of the addresses, or using it with another app that knows you.</li>
+            <li>Withdrawing the exact amounts in a row while few others use Ink. Spread the withdrawals out.</li>
+          </ul>
+          <h3>Who can still tell</h3>
+          <table>
+            <thead><tr><th scope="col">Who</th><th scope="col">What they know</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Anyone</th><td data-label="What they know">Each finished trade: a wallet without a past, the coin, the amount and the time. They can guess that parts belong together, but the chain doesn’t say so.</td></tr>
+              <tr><th scope="row">Your exchange</th><td data-label="What they know">Which wallets it paid for you, and so everything those wallets do.</td></tr>
+              <tr><th scope="row">Our server</th><td data-label="What they know">The orders while they wait, their wallets, and that they came from one browser session. Not your name.</td></tr>
+              <tr><th scope="row">The Ink node</th><td data-label="What they know">Your IP address and the wallets your browser looks at. A VPN or Tor hides the IP address.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
         <section id="wallet">
           <h2>Fresh wallets</h2>
           <p>A fresh wallet is an ordinary Ink account whose key your browser makes and keeps. It has no history, so nothing on the chain connects it to you until you do that yourself.</p>
-          <p>A buy can also run from new wallets made for it alone. Pick one to five of them on the ticket. The app splits the amount unevenly and shows what to withdraw to each address. Every part is signed and sent once its money arrives, after a pause of up to 15 minutes that is different for each part. The page has to stay open until then.</p>
-          <p>This hides whose trades they are and how much you spend in total. Each single trade, with its wallet and amount, is still public, and your exchange knows where it sent your money. If you pay two of these wallets from the same address of yours, or gather the coins in one place later, everyone can connect them.</p>
+          <p>A buy can also run from new wallets made for it alone. The guide <a href="#private">Trade without being recognised</a> goes through it step by step.</p>
           <ol>
             <li>Make one in the <a href="/app/#wallet">Wallet room</a>.</li>
             <li>Withdraw ETH to it from an exchange, on the Ink network. Never fund it from a wallet that people know.</li>

@@ -10,6 +10,10 @@ const PRECISION = 1_000_000
 /** Parts of one order leave up to this far apart. */
 export const SPREAD_MINUTES = 15
 const MINUTES_PER_DAY = 1_440
+/** The part of a slot that stays empty, so that two parts keep their distance. */
+const LEAST_GAP = 0.3
+/** Browsers wake a tab in the background only once a minute. */
+const MISSED_MS = 90_000
 
 export interface Held {
   wrapped: bigint
@@ -34,16 +38,26 @@ export function leastShare(total: bigint, count: number): bigint {
   return (total * BigInt(Math.floor(share * PRECISION))) / BigInt(PRECISION) - GRAIN
 }
 
-/** Seconds between the moment a part has its money and its first transaction. Wallets that act one after another would show that they belong together. */
-export function pauseBefore(count: number, random = Math.random): number {
-  return count > 1 ? Math.floor(random() * SPREAD_MINUTES * 60) : 0
+/** A moment between 0 and 1 for every part, random but never close to another one. A single buy has nothing to hide from. */
+export function momentsFor(count: number, random = Math.random): number[] {
+  if (count === 1) return [0]
+  return Array.from({ length: count }, (_, index) => (index + random() * (1 - LEAST_GAP)) / count)
+}
+
+/** Seconds a part lets pass once its money is there. Wallets that act one after another would show that they belong together. */
+export const pauseUntil = (moment: number): number => Math.floor(moment * SPREAD_MINUTES * 60)
+
+/** When a part leaves, in milliseconds. One that missed its time by far starts its pause again, or all of them would leave when the page opens. */
+export function departureOf({ pause, leavesAt }: { pause: number; leavesAt?: number }, now: number): number {
+  const hasTime = leavesAt !== undefined && now - leavesAt < MISSED_MS
+  return hasTime ? leavesAt : now + pause * 1_000
 }
 
 /** Parts that wait for the same price would all trade when it comes, so each one stays at the blind table for a while of its own. */
-export function spreadOut(draft: MissionDraft, random = Math.random): MissionDraft {
+export function spreadOut(draft: MissionDraft, moment: number): MissionDraft {
   const { kind } = draft.trigger
   if (kind !== 'falls' && kind !== 'rises') return draft
-  const wait = 1 + Math.floor(random() * SPREAD_MINUTES)
+  const wait = 1 + Math.floor(moment * SPREAD_MINUTES)
   const longest = MINUTES_PER_DAY - SPREAD_MINUTES
   return { ...draft, tableMinutes: Math.min(draft.tableMinutes, longest) + wait }
 }

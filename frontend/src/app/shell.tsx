@@ -11,7 +11,7 @@ import { TradeRoom } from './rooms/trade.tsx'
 import { WalletRoom } from './rooms/wallet.tsx'
 import { parseRoute, ROOMS, type Room, type Route } from './route.ts'
 import { SheetView } from './sheet-view.tsx'
-import { sendFundedBuys } from './waiting-buys.ts'
+import { watchWaitingBuys } from './waiting-buys.ts'
 import { WalletButton } from './wallet-button.tsx'
 
 const route = signal<Route>(parseRoute(location.hash))
@@ -27,7 +27,9 @@ const rooms: Record<Room, { name: string; headline: string }> = {
 
 export function Shell() {
   const { room, deal } = route.value
-  useRefresh(async () => typeof server.value === 'object' && sendFundedBuys(), 5, [server.value])
+  useEffect(() => {
+    if (typeof server.value === 'object') return watchWaitingBuys()
+  }, [server.value])
   // Prices are public, so this room is open before launch as well.
   const isTrading = room === 'trade'
   const headline = isTrading ? rooms.trade.headline : server.value === 'closed' ? 'Not open yet' : deal ? 'Read it first' : rooms[room].headline
