@@ -12,6 +12,9 @@ const UNSOLD_PERCENT = 1n
 
 const isSold = ({ sale, received = 0n }: MissionReport): boolean => sale !== undefined && sale.sold * 100n >= received * (100n - UNSOLD_PERCENT)
 
+/** Missions pay with WETH. */
+export const lineTitle = ({ spends }: Pick<Mission, 'spends'>): string => (spends.address === WETH.address ? 'Your buy' : 'Your sell')
+
 function tradeText({ spends, receives }: ReportedMission, report: MissionReport | undefined): string {
   if (report?.spent === undefined || report.received === undefined) return ''
   const swap = `Everyone can see that you swapped ${describeAmount(report.spent, spends)} for ${describeAmount(report.received, receives)}`

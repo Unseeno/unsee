@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseEther, zeroAddress } from 'viem'
-import { reportText, type ReportedMission } from '../src/app/trade/mission-text.ts'
+import { WETH } from '../src/app/tokens.ts'
+import { lineTitle, reportText, type ReportedMission } from '../src/app/trade/mission-text.ts'
 
 const NOW = 1_800_000_000
 const ETH = { address: zeroAddress, symbol: 'ETH', decimals: 18 }
@@ -27,4 +28,9 @@ test('a sale that is still going on does not look like a loss', () => {
 
 test('waits in the dark before the first trade', () => {
   assert.match(reportText(roundTrip, { status: 'active', runs: 0 }, NOW), /^Waiting in the dark\. .+ left\.$/)
+})
+
+test('the line in the chart says what a waiting mission will do', () => {
+  assert.equal(lineTitle({ spends: WETH }), 'Your buy')
+  assert.equal(lineTitle({ spends: HKT }), 'Your sell')
 })

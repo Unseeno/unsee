@@ -3,6 +3,7 @@ import type { Address, Hex } from 'viem'
 import { z } from 'zod'
 import { AppError } from '../errors.ts'
 import { answerError } from '../http/answer-error.ts'
+import type { Activity } from './activity.ts'
 import type { LogoStore } from './logos.ts'
 import { FRAMES, type Frame, type Market } from './market.ts'
 
@@ -13,14 +14,23 @@ const poolRequest = z.object({
 })
 const DAY = 86_400
 
+interface MarketServices {
+  market: Market
+  logos: LogoStore
+  latestMood: () => object | undefined
+  activity: () => Activity | undefined
+}
+
 /** Public prices. Needs no contracts, keys or database. */
-export function createMarketApi(market: Market, logos: LogoStore, latestMood: () => object | undefined) {
+export function createMarketApi({ market, logos, latestMood, activity }: MarketServices) {
   const api = new Hono()
   api.onError(answerError)
 
   api.get('/coins', (context) => context.json(market.coins()))
 
   api.get('/mood', (context) => context.json(latestMood() ?? null))
+
+  api.get('/activity', (context) => context.json(activity() ?? null))
 
   api.get('/pools/:id', (context) => {
     const request = poolRequest.safeParse({ id: context.req.param('id'), frame: context.req.query('frame') })

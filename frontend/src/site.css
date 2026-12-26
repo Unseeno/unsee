@@ -713,6 +713,68 @@ main > :is(.agent, .table, .chat, .crowd, .deal) {
   max-width: 44rem;
 }
 
+/* Explorer. White is what everyone sees. */
+
+main > .proof {
+  padding-block: clamp(2.5rem, 5vw, 5rem);
+  background: var(--print);
+  color: var(--black);
+}
+
+.proof dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem 4vw;
+  margin: clamp(2rem, 4vw, 4rem) 0 0;
+}
+
+.proof dt {
+  font-size: var(--copy);
+}
+
+.proof dd {
+  min-height: 1em;
+  margin: 0;
+  font: 400 clamp(2.75rem, 9vw, 9rem) / 1 var(--display);
+}
+
+.proof .note {
+  margin-top: 1rem;
+}
+
+.proof .status {
+  margin-top: 2.5rem;
+  font: 700 var(--copy) / 1.3 var(--text);
+}
+
+.proof .status:empty {
+  display: none;
+}
+
+.proof table {
+  width: 100%;
+  margin-top: clamp(2rem, 4vw, 4rem);
+  border-collapse: collapse;
+  text-align: left;
+  font-size: var(--copy);
+}
+
+.proof :is(th, td) {
+  padding: 0.75rem 1rem 0.75rem 0;
+  border-bottom: 2px solid var(--black);
+}
+
+.proof a {
+  color: inherit;
+}
+
+@media (width < 40rem) {
+  .proof :is(th, td) {
+    padding-right: 0.5rem;
+    font-size: 1rem;
+  }
+}
+
 /* Blind table */
 
 .demo {

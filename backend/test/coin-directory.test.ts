@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { zeroAddress } from 'viem'
-import { CoinDirectory, type ListPage } from '../src/market/coin-directory.ts'
+import { zeroAddress, type Address } from 'viem'
+import { CoinDirectory, geckoPages, type ListPage } from '../src/market/coin-directory.ts'
 
 const token = (digit: string) => `0x${digit.repeat(40)}`
 const poolId = (digit: string) => `0x${digit.repeat(64)}`
@@ -13,6 +13,7 @@ interface Listing {
   quote?: string
   liquidity?: string
   name?: string
+  symbol?: string
   image?: string | null
 }
 
@@ -37,9 +38,9 @@ function pageOf(...listings: Listing[]): ListPage {
         dex: { data: { id: dex } },
       },
     })),
-    included: listings.map(({ digit, name = `Coin ${digit}`, image = null }) => ({
+    included: listings.map(({ digit, name = `Coin ${digit}`, symbol = `C${digit}`, image = null }) => ({
       id: `ink_${token(digit)}`,
-      attributes: { address: token(digit), name, symbol: `C${digit}`, decimals: 18, image_url: image },
+      attributes: { address: token(digit), name, symbol, decimals: 18, image_url: image },
     })),
   }
 }
@@ -169,4 +170,33 @@ test('a coin moves to another pool once that one is the deepest', async () => {
   deepest = 'b'
   await directory.refresh()
   assert.deepEqual(directory.coins.map(({ poolId }) => poolId), [poolId('b')])
+})
+
+test('our own coin is listed even when no ranking mentions it', async () => {
+  const [first] = geckoPages(token('1') as Address)
+  const directory = new CoinDirectory({
+    pages: geckoPages(token('1') as Address),
+    pauseMs: 0,
+    readPage: async (page) => (page === first ? pageOf({ digit: '1' }) : pageOf({ digit: '2' })),
+  })
+  await directory.refresh()
+  assert.match(first!, new RegExp(`^tokens/${token('1')}/pools`))
+  assert.deepEqual(directory.coins.map(({ symbol }) => symbol), ['C1', 'C2'])
+})
+
+test('coins that borrow the name or the ticker of our own are left out', async () => {
+  const directory = new CoinDirectory({
+    pages: [0],
+    pauseMs: 0,
+    projectToken: token('A') as Address,
+    readPage: async () =>
+      pageOf(
+        { digit: '2', name: 'Something else', symbol: '$un\u200bSEE' },
+        { digit: '3', name: 'UNSEENO ', symbol: 'U' },
+        { digit: '4', name: 'Unseen', symbol: 'UNS' },
+        { digit: 'a', name: 'Unseeno', symbol: 'UNSEE' },
+      ),
+  })
+  await directory.refresh()
+  assert.deepEqual(directory.coins.map(({ address }) => address), [token('4'), token('a')])
 })

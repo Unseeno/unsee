@@ -110,11 +110,12 @@ The browser verifies the enclave itself. Intel and NVIDIA refuse requests from w
 `src/market-main.ts` is a process of its own, without keys, contracts or a database. It can run before the launch.
 
 - **Prices and trades** come straight from the `Swap` events of Uniswap v4 on Ink. The last seven days stay in memory; after a restart they are read again, newest first.
-- **The list of coins** comes from GeckoTerminal's free API. Only pools against ETH with at least $1,000 of liquidity are listed, and each coin's deepest pool counts. `TrapWatch` buys and sells every listed coin in a simulation, at most once in ten minutes. A coin that cannot be sold, or that costs more than half of the money, is marked `isTrap`. The app then shows it only in a search.
+- **The list of coins** comes from GeckoTerminal's free API. Only pools against ETH with at least $1,000 of liquidity are listed, and each coin's deepest pool counts. Our own coin (`PROJECT_TOKEN`) is always asked for by its address, and coins that use its name or ticker are left out. `TrapWatch` buys and sells every listed coin in a simulation, at most once in ten minutes. A coin that cannot be sold, or that costs more than half of the money, is marked `isTrap`. The app then shows it only in a search.
 - **Logos** pass through this server, so the host of a picture never learns who looks at which coin.
 - One transaction is shown as one trade, by its balance. Some tokens buy themselves back while a holder sells, which would otherwise look like a purchase by the seller.
 - **The mood on X** (`mood.ts`) comes from Grok's X search if `GROK_API_KEY` is set. It is asked about the market and the six most traded coins, at most every four hours and only while somebody reads `/market/mood`. One question costs about $0.15. Only numbers are taken from the answer, because its words come from strangers. A coin with fewer than three posts has no mood.
-- It answers `/market/coins`, `/market/pools/:id?frame=15m`, `/market/mood` and `/market/logos/:address`. Requests are not logged.
+- **The explorer page** shows the trades the engine settled in the last 30 days (`activity.ts`). They are Seaport orders with our operator as their zone, read from the chain. Wallets are counted and not listed, and those in `OWN_WALLETS`, which we test with, are left out.
+- It answers `/market/coins`, `/market/pools/:id?frame=15m`, `/market/mood`, `/market/activity` and `/market/logos/:address`. Requests are not logged.
 
 ## Blind table
 

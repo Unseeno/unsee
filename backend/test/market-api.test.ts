@@ -46,11 +46,21 @@ function marketWith(prices: [secondsAgo: number, price: number][], hasHistory = 
 
 const png = new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } })
 const apiOf = (market: Market, download = async (_url: string) => png.clone()) =>
-  createMarketApi(market, new LogoStore({ urlOf: (address) => (address === TOKEN ? coin.logoUrl : undefined), download }), () => ({ at: NOW, market: -40, coins: {} }))
+  createMarketApi({
+    market,
+    logos: new LogoStore({ urlOf: (address) => (address === TOKEN ? coin.logoUrl : undefined), download }),
+    latestMood: () => ({ at: NOW, market: -40, coins: {} }),
+    activity: () => undefined,
+  })
 
 test('tells the mood on X', async () => {
   const response = await apiOf(marketWith([[60, 0.004]])).request('/mood')
   assert.deepEqual(await response.json(), { at: NOW, market: -40, coins: {} })
+})
+
+test('the activity is null while it is still being read', async () => {
+  const response = await apiOf(marketWith([[60, 0.004]])).request('/activity')
+  assert.deepEqual([response.status, await response.json()], [200, null])
 })
 
 test('coins show the live price and what it did', () => {

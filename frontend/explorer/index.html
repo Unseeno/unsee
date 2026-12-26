@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Explorer: Unseeno trades, live from Ink</title>
+    <meta name="description" content="Every trade Unseeno's agents settle on Ink, live and with a link to check it. You see the trades, not the people." />
+    <!-- include head -->
+  </head>
+  <body>
+    <!-- include masthead -->
+
+    <main id="main">
+      <section class="opening">
+        <h1 style="--fit: 11.7"><span>You see the trades.</span> <span>Not the people.</span></h1>
+        <div class="pitch">
+          <p>
+            Every trade our agents settle lands on Ink, where anyone can check it. This page reads them from the chain as
+            they happen.
+          </p>
+          <a class="button" href="/app/">Open the app</a>
+        </div>
+      </section>
+
+      <section class="proof" aria-busy="true">
+        <h2>What everyone sees</h2>
+        <dl>
+          <div><dt>Trades</dt><dd data-figure="trades"></dd></div>
+          <div><dt>Wallets</dt><dd data-figure="wallets"></dd></div>
+          <div><dt>ETH traded</dt><dd data-figure="eth"></dd></div>
+        </dl>
+        <p class="note">The last 30 days. Our own test trades are left out.</p>
+        <p class="status" role="status">Reading the chain…</p>
+        <table hidden>
+          <thead>
+            <tr><th scope="col">When</th><th scope="col">Trade</th><th scope="col">ETH</th><th scope="col">Proof</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section class="facts">
+        <h2>What stays out of here</h2>
+        <dl>
+          <div><dt>Names</dt><dd>We count wallets and don’t list them. A trade’s page on Ink does show its wallet, so trade from a fresh one.</dd></div>
+          <div><dt>Orders that wait</dt><dd>A mission shows up once it has traded. Until then only you and our engine know about it.</dd></div>
+          <div><dt>Deals, chats, credits</dt><dd>We leave them out. A chat never touches the chain, and a deal is between the two of you.</dd></div>
+        </dl>
+      </section>
+    </main>
+
+    <!-- include footer -->
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

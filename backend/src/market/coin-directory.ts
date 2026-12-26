@@ -1,5 +1,5 @@
 import { setTimeout as pause } from 'node:timers/promises'
-import { zeroAddress, type Address, type Hex } from 'viem'
+import { isAddressEqual, zeroAddress, type Address, type Hex } from 'viem'
 import { z } from 'zod'
 
 const POOLS_URL = 'https://api.geckoterminal.com/api/v2/networks/ink'
@@ -74,6 +74,8 @@ interface CoinDirectoryOptions {
   readPage: (page: string | number) => Promise<unknown>
   /** Wait between two pages, because the free source allows few requests per minute. */
   pauseMs: number
+  /** Other coins with the name or the ticker of this one are not listed. */
+  projectToken?: Address | undefined
 }
 
 /** The coins worth showing: everything that trades against ETH on Uniswap v4 with some money behind it. */
@@ -86,7 +88,10 @@ export class CoinDirectory {
   }
 
   get coins(): Coin[] {
-    return [...this.#known.values()].map(({ coin }) => coin)
+    const coins = [...this.#known.values()].map(({ coin }) => coin)
+    const { projectToken } = this.#options
+    const project = projectToken && coins.find(({ address }) => isAddressEqual(address, projectToken))
+    return project ? coins.filter((coin) => coin === project || !isCopy(coin, project)) : coins
   }
 
   /** Coins appear page by page, so the first ones don't wait for the last. */
@@ -123,7 +128,11 @@ export class CoinDirectory {
   }
 }
 
-export const GECKO_PAGES = ['trending_pools?page=1', 'pools?page=1', 'pools?page=2', 'pools?page=3', 'new_pools?page=1'] as const
+/** Rankings leave a quiet coin out, so the project's own is asked for by its address, and first. */
+export function geckoPages(projectToken?: Address): string[] {
+  const rankings = ['trending_pools?page=1', 'pools?page=1', 'pools?page=2', 'pools?page=3', 'new_pools?page=1']
+  return projectToken ? [`tokens/${projectToken}/pools?page=1`, ...rankings] : rankings
+}
 
 export async function readGeckoPage(page: string | number): Promise<unknown> {
   const response = await fetch(`${POOLS_URL}/${page}&include=base_token,quote_token`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
@@ -158,6 +167,14 @@ function coinsOn({ data, included }: z.output<typeof listPage>): Coin[] {
       logoUrl: token.image_url ?? undefined,
     }
   })
+}
+
+function isCopy(coin: Coin, original: Coin): boolean {
+  return plain(coin.name) === plain(original.name) || plain(coin.symbol) === plain(original.symbol)
+}
+
+function plain(text: string): string {
+  return text.normalize('NFKC').toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '')
 }
 
 /** Anyone can name a token anything, including characters that turn text around or hide it. */

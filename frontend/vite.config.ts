@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 
 const SITE = 'https://unseeno.com/'
-const PAGES = ['', 'agent/', 'blind-table/', 'chat/', 'wallet/', 'deals/', 'token/', 'docs/', 'app/']
+const PAGES = ['', 'agent/', 'blind-table/', 'chat/', 'wallet/', 'deals/', 'token/', 'explorer/', 'docs/', 'app/']
 
 /** Replaces `<!-- include name -->` with `src/partials/name.html` and marks the link to the current page. */
 function partials(): Plugin {

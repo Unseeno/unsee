@@ -13,10 +13,10 @@ import {
 import { useEffect, useRef } from 'preact/hooks'
 import { isAddressEqual } from 'viem'
 import { missions } from '../belongings.ts'
-import { ETH } from '../tokens.ts'
 import { formatCap, formatChange, toEth } from '../units.ts'
 import { currentPrice, distanceOf, draft, pickPrice, waitsAt } from './draft.ts'
 import { capAt, openAddress, openCoin, poolView, type PoolView } from './market.ts'
+import { lineTitle } from './mission-text.ts'
 
 const COLORS = { up: '#ffffff', down: '#ff6b7d', yours: '#6675ff', grid: '#1d1d1d', text: '#b4b4b4' }
 /** A price far away would squeeze the candles into a line, so the chart only makes room up to this distance. */
@@ -93,7 +93,7 @@ export function PriceChart() {
               color: COLORS.yours,
               lineWidth: 2,
               lineStyle: LineStyle.Dashed,
-              title: spends.address === ETH.address ? 'Your buy' : 'Your sell',
+              title: lineTitle({ spends }),
             }),
           )
   })
