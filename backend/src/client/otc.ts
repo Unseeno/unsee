@@ -83,11 +83,3 @@ export function acceptCall({ terms, signature }: SignedDeal, buyer: Address): Ca
     data: encodeSettlement(dealSwap(terms), signature, buyer),
   }
 }
-
-export function encryptMessage(text: string, secret: Hex): Promise<Hex> {
-  return encrypt(new TextEncoder().encode(text), secret)
-}
-
-export async function decryptMessage(ciphertext: Hex, secret: Hex): Promise<string> {
-  return new TextDecoder().decode(await decrypt(ciphertext, secret))
-}

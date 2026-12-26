@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { bytesToHex, encodeFunctionData, erc20Abi, parseGwei } from 'viem'
-import { UNIVERSAL_ROUTER, WETH } from './addresses.ts'
+import { SEAPORT, UNIVERSAL_ROUTER, WETH } from './addresses.ts'
 import type { InkClient } from './client.ts'
 import type { PoolKey } from './pools.ts'
 import { routerCall, swapStep, sweepAsWethStep, sweepStep } from './router.ts'
@@ -14,6 +14,7 @@ export type TokenCheck =
 
 /**
  * Simulates buying in one block and selling in the next, because some launchpad hooks forbid both in one.
+ * The tokens are sold the way missions sell them: Seaport moves them to the router.
  * The buyer, its balance and the amount are new each time and gas has its real price, so a token has little to
  * recognise the check by. A token whose owner changes its rules later still passes.
  */
@@ -40,18 +41,20 @@ export async function checkToken(client: InkClient, poolKey: PoolKey): Promise<T
   const amount = receivedBy(logs, token, tester)
   if (status !== 'success' || amount === 0n) return { tradable: false, failedAt: 'buy' }
 
-  const payRouter = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [UNIVERSAL_ROUTER, amount] })
+  const approve = encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SEAPORT, amount] })
+  const payRouter = encodeFunctionData({ abi: erc20Abi, functionName: 'transferFrom', args: [tester, UNIVERSAL_ROUTER, amount] })
   const sellBlock = {
     blockOverrides,
+    stateOverrides: [{ address: SEAPORT, balance: randomGwei(200_000_000, 1_500_000_000) }],
     calls: [
-      { account: tester, to: token, data: payRouter, maxFeePerGas: gasPrice },
+      { account: tester, to: token, data: approve, maxFeePerGas: gasPrice },
+      { account: SEAPORT, to: token, data: payRouter, maxFeePerGas: gasPrice },
       asCall(routerCall([swapStep(poolKey, false, amount, 0n), sweepAsWethStep(tester)], NO_DEADLINE)),
     ],
   }
   const [, sold] = await client.simulateBlocks({ blocks: [buyBlock, sellBlock] })
-  const [transfer, sale] = sold!.calls
-  if (transfer!.status !== 'success' || sale!.status !== 'success') return { tradable: false, failedAt: 'sell' }
-  const lost = spent - receivedBy(sale!.logs ?? [], WETH, tester)
+  if (sold!.calls.some((call) => call.status !== 'success')) return { tradable: false, failedAt: 'sell' }
+  const lost = spent - receivedBy(sold!.calls.at(-1)!.logs ?? [], WETH, tester)
   return { tradable: true, roundTripLossBps: Number((lost * 10_000n) / spent) }
 }
 

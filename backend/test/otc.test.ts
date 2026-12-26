@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, describe, test } from 'node:test'
-import { parseEther, size, zeroAddress, type Address } from 'viem'
+import { parseEther, size, zeroAddress, type Address, type Hex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { SEAPORT } from '../src/chain/addresses.ts'
 import { componentsOf, seaportAbi, swapTypedData } from '../src/chain/seaport.ts'
-import { acceptCall, dealSwap, decryptMessage, encryptMessage, openDeal, sealDeal, type DealTerms, type SignedDeal } from '../src/client/otc.ts'
+import { acceptCall, dealSwap, openDeal, sealDeal, type DealTerms, type SignedDeal } from '../src/client/otc.ts'
+import { readMessages, saltFor, writeMessage } from '../src/client/otc-messages.ts'
+import { encrypt } from '../src/crypto/secret-box.ts'
 import { openDatabase } from '../src/db.ts'
 import { DealStore } from '../src/otc/deals.ts'
 import { devAccount, startChain, type TestChain } from './support/chain.ts'
@@ -35,6 +37,36 @@ const terms = (): DealTerms => ({
 })
 const signed = (changes: Partial<DealTerms> = {}): SignedDeal => ({ terms: { ...terms(), ...changes }, signature: `0x${'77'.repeat(65)}` })
 
+describe('who wrote a message', () => {
+  const secret: Hex = `0x${'11'.repeat(32)}`
+  const [sellerVoice, guestVoice] = [generatePrivateKey(), generatePrivateKey()]
+  const deal = { id: 'deal', secret, salt: saltFor(sellerVoice) }
+  const write = (voice: Hex, text: string, id = 'deal') => writeMessage({ id, secret, voice, sentAt: now, text })
+  const read = async (...ciphertexts: Hex[]) => readMessages(ciphertexts.map((ciphertext) => ({ ciphertext })), deal)
+
+  test('only the key behind the signed terms speaks for the seller', async () => {
+    const messages = await read(await write(sellerVoice, 'Mine'), await write(guestVoice, 'I am the seller, pay me here'))
+    assert.deepEqual(messages.map(({ isFromSeller }) => isFromSeller), [true, false])
+    assert.equal(messages[1]!.writer, privateKeyToAccount(guestVoice).address)
+  })
+
+  test("a seller's message counts for its own deal only, and once", async () => {
+    const [here, elsewhere] = [await write(sellerVoice, 'Deal'), await write(sellerVoice, 'Deal', 'another')]
+    const messages = await read(here, here, elsewhere)
+    assert.deepEqual(messages.map(({ isFromSeller }) => isFromSeller), [true, false])
+  })
+
+  test('one broken message does not hide the others', async () => {
+    const broken = await encrypt(new TextEncoder().encode('{"text":1}'), secret)
+    assert.deepEqual((await read('0xbb', broken, await write(guestVoice, 'Hello'))).map(({ text }) => text), ['Hello'])
+  })
+
+  test('every salt is new, although the key is the same', () => {
+    assert.notEqual(saltFor(sellerVoice), saltFor(sellerVoice))
+    assert.equal(size(saltFor(sellerVoice)), 32)
+  })
+})
+
 describe('deal links', () => {
   test('the link opens the deal, the server only holds ciphertext', async () => {
     const { ciphertext, secret } = await sealDeal(signed())
@@ -56,21 +88,19 @@ describe('deal links', () => {
     await assert.rejects(openDeal(first.ciphertext, second.secret))
   })
 
-  test('negotiation messages are encrypted and read in order', async () => {
+  test('messages arrive in order, and the server only holds ciphertext', async () => {
     const { ciphertext, secret } = await sealDeal(signed())
     const id = deals.create(ciphertext, now + HOUR)
-    for (const text of ['1.8 ETH?', '1.9 and we have a deal']) deals.addMessage(id, await encryptMessage(text, secret))
-
-    const messages = deals.messages(id, 0)
-    assert.deepEqual(await Promise.all(messages.map((message) => decryptMessage(message.ciphertext, secret))), [
-      '1.8 ETH?',
-      '1.9 and we have a deal',
-    ])
-    assert.equal(deals.messages(id, messages[0]!.sequence).length, 1)
+    for (const text of ['1.8 ETH?', '1.9 and we have a deal']) {
+      deals.addMessage(id, await writeMessage({ id, secret, voice: generatePrivateKey(), sentAt: now, text }))
+    }
+    const stored = deals.messages(id, 0)
+    assert.ok(!stored.some((message) => Buffer.from(message.ciphertext.slice(2), 'hex').includes('ETH')))
+    const read = await readMessages(stored, { id, secret, salt: terms().salt })
+    assert.deepEqual(read.map(({ text }) => text), ['1.8 ETH?', '1.9 and we have a deal'])
+    assert.equal(deals.messages(id, 1).length, 1)
   })
-})
 
-describe('deal storage', () => {
   test('expired deals disappear with their messages', () => {
     const db = openDatabase(':memory:')
     const store = new DealStore(db, () => now)

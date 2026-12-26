@@ -48,6 +48,8 @@ export interface Deal {
   /** Opens them. */
   secret: Hex
   signed: SignedDeal
+  /** The key that signs the seller's messages. Only in the seller's browser. */
+  voice?: Hex
   gives: { token: Token; amount: bigint }
   wants: { token: Token; amount: bigint }
 }
@@ -64,6 +66,8 @@ export const orders = persisted<Order[]>('orders', [])
 export const session = persisted<string | null>('session', null)
 export const missions = persisted<Mission[]>('missions', [])
 export const deals = persisted<Deal[]>('deals', [])
+/** The keys that sign your messages in other people's deals, by deal. */
+export const voices = persisted<Record<string, Hex>>('voices', {})
 export const freshWallets = persisted<FreshWallet[]>('wallets', [])
 /** Tokens whose balance is worth a look. */
 export const familiarTokens = persisted<Token[]>('tokens', [])

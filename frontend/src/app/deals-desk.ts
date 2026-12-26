@@ -1,7 +1,9 @@
-import { bytesToHex, erc20Abi, isAddressEqual, type Address, type Hex } from 'viem'
+import { erc20Abi, type Address, type Hex } from 'viem'
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { hashSwap, readSettlement } from '../../../backend/src/chain/seaport.ts'
-import { acceptCall, dealSwap, decryptMessage, encryptMessage, openDeal, sealDeal, type DealTerms } from '../../../backend/src/client/otc.ts'
-import { deals, needsBackup, session, type Deal } from './belongings.ts'
+import { acceptCall, dealSwap, openDeal, sealDeal, type DealTerms } from '../../../backend/src/client/otc.ts'
+import { readMessages, saltFor, writeMessage } from '../../../backend/src/client/otc-messages.ts'
+import { deals, needsBackup, session, voices, type Deal } from './belongings.ts'
 import { chain, chainTime, readToken } from './chain.ts'
 import { openServer } from './config.ts'
 import { refreshSession } from './credits-desk.ts'
@@ -28,7 +30,8 @@ export interface DealView {
 }
 
 export interface Message {
-  isMine: boolean
+  /** Undefined for your own. */
+  from: string | undefined
   text: string
 }
 
@@ -42,6 +45,7 @@ export async function prepareDeal({ gives, wants, buyer, days }: Offer, seller: 
   await refuseContractWallet(seller)
   const [counter, now] = await Promise.all([readCounter(seller), chainTime()])
   await makeSpendable(gives.token, gives.amount, seller, step)
+  const voice = generatePrivateKey()
   const terms: DealTerms = {
     seller,
     gives: { token: gives.token.address, amount: gives.amount },
@@ -50,12 +54,12 @@ export async function prepareDeal({ gives, wants, buyer, days }: Offer, seller: 
     buyer,
     deadline: BigInt(now + days * 86_400),
     counter,
-    salt: bytesToHex(crypto.getRandomValues(new Uint8Array(32))),
+    salt: saltFor(voice),
   }
   step('Sign in your wallet')
   const signed = { terms, signature: await signSwap(dealSwap(terms)) }
   const { ciphertext, secret } = await sealDeal(signed)
-  return { ciphertext, deal: { secret, signed, gives, wants } }
+  return { ciphertext, deal: { secret, signed, voice, gives, wants } }
 }
 
 /** Leaves the encrypted terms with our server, where the link finds them. */
@@ -95,21 +99,25 @@ export function forgetDeal({ id }: Deal): void {
   deals.update((current) => current.filter((deal) => deal.id !== id))
 }
 
-export async function readMessages({ id, secret, signed }: Deal, reader: Address | undefined): Promise<Message[]> {
+export async function readTalk({ id, secret, signed }: Deal): Promise<Message[]> {
   const { messages } = await openServer().api.get<{ messages: { ciphertext: Hex }[] }>(`/otc/deals/${id}/messages`)
-  const isSeller = reader !== undefined && isAddressEqual(reader, signed.terms.seller)
-  return Promise.all(
-    messages.map(async ({ ciphertext }) => {
-      const { fromSeller, text } = JSON.parse(await decryptMessage(ciphertext, secret)) as { fromSeller: boolean; text: string }
-      return { isMine: fromSeller === isSeller, text }
-    }),
-  )
+  const voice = voiceIn(id)
+  const me = voice && privateKeyToAccount(voice).address
+  return (await readMessages(messages, { id, secret, salt: signed.terms.salt })).map(({ writer, isFromSeller, text }) => ({
+    from: writer === me ? undefined : isFromSeller ? 'Seller' : `Guest ${writer.slice(2, 6)}`,
+    text,
+  }))
 }
 
-export async function sendMessage({ id, secret, signed }: Deal, writer: Address | undefined, text: string): Promise<void> {
-  const fromSeller = writer !== undefined && isAddressEqual(writer, signed.terms.seller)
-  await openServer().api.post(`/otc/deals/${id}/messages`, { ciphertext: await encryptMessage(JSON.stringify({ fromSeller, text }), secret) })
+export async function say({ id, secret }: Deal, text: string): Promise<void> {
+  const voice = voiceIn(id) ?? generatePrivateKey()
+  if (!voiceIn(id)) voices.update((current) => ({ ...current, [id]: voice }))
+  await openServer().api.post(`/otc/deals/${id}/messages`, {
+    ciphertext: await writeMessage({ id, secret, voice, sentAt: Date.now(), text }),
+  })
 }
+
+const voiceIn = (id: string): Hex | undefined => deals.value.find((deal) => deal.id === id)?.voice ?? voices.value[id]
 
 async function statusOf({ signed: { terms } }: Deal): Promise<DealStatus> {
   const { seller, gives, deadline, counter } = terms

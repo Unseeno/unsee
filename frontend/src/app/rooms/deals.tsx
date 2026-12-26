@@ -10,8 +10,8 @@ import {
   openSharedDeal,
   prepareDeal,
   publishDeal,
-  readMessages,
-  sendMessage,
+  readTalk,
+  say,
   takeDeal,
   viewDeal,
   type DealStatus,
@@ -304,15 +304,16 @@ function Messages({ deal }: { deal: Deal }) {
   const messages = useSignal<Message[]>([])
   const text = useSignal('')
   const { isBusy, problem, run } = useAction()
-  const refresh = async () => (messages.value = await readMessages(deal, account.value))
-  useRefresh(refresh, 5, [account.value])
+  const refresh = async () => (messages.value = await readTalk(deal))
+  useRefresh(refresh, 5)
 
   return (
     <div class="haggle">
       {messages.value.length > 0 && (
         <ul>
-          {messages.value.map(({ isMine, text }, index) => (
-            <li key={index} class={isMine ? 'own' : undefined}>
+          {messages.value.map(({ from, text }, index) => (
+            <li key={index} class={from ? undefined : 'own'}>
+              {from && <strong>{from}: </strong>}
               {text}
             </li>
           ))}
@@ -322,7 +323,7 @@ function Messages({ deal }: { deal: Deal }) {
         onSubmit={(event) => {
           event.preventDefault()
           void run(async () => {
-            await sendMessage(deal, account.value, text.value.trim())
+            await say(deal, text.value.trim())
             text.value = ''
             await refresh()
           })
