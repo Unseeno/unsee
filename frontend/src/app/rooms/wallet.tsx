@@ -65,6 +65,12 @@ function Fresh({ wallet }: { wallet: FreshWallet }) {
         </p>
       )}
       <Balances />
+      {holdings.value && balanceOf(ETH) === 0n && (
+        <p>
+          Fill it from an exchange: withdraw ETH on the Ink network to this address. Never send from a wallet people know. Everyone could follow that
+          transfer here.
+        </p>
+      )}
       <SendOut />
       <MissingToken />
       <p>

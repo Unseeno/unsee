@@ -116,9 +116,11 @@ function settlementsIn(batch: Hex): Settlement[] {
 function tradeOf({ offerer, gives, wants }: Settlement, events: Log[]): Pick<SettledTrade, 'side' | 'token' | 'amount' | 'eth'> {
   const { token } = wants[0]!
   // The order only names the least it accepts. The pool pays the rest straight to the wallet.
-  const received = parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', logs: events, args: { to: offerer } })
-    .filter(({ address }) => isAddressEqual(address, token))
-    .reduce((sum, { args }) => sum + args.value, 0n)
+  const moved = (args: { from: Address } | { to: Address }) =>
+    parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', logs: events, args })
+      .filter(({ address }) => isAddressEqual(address, token))
+      .reduce((sum, { args }) => sum + args.value, 0n)
+  const received = moved({ to: offerer }) - moved({ from: offerer })
   return isAddressEqual(gives.token, WETH)
     ? { side: 'buy', token, amount: String(received), eth: Number(formatEther(gives.amount)) }
     : { side: 'sell', token: gives.token, amount: String(gives.amount), eth: Number(formatEther(received)) }

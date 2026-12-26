@@ -1,9 +1,11 @@
 import { computed, signal } from '@preact/signals'
 import { encodeFunctionData, erc20Abi, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
 import { wethAbi } from '../../../backend/src/chain/abis.ts'
-import { familiarTokens } from './belongings.ts'
+import { familiarTokens, missions } from './belongings.ts'
 import { readBalance } from './chain.ts'
+import { committed, toWrap } from './commitments.ts'
 import { openServer } from './config.ts'
+import { reports } from './mission-reports.ts'
 import { allowSeaport, readAllowance } from './seaport.ts'
 import { ETH, WETH, eachOnce, type Token } from './tokens.ts'
 import { account as current, send } from './wallet.ts'
@@ -41,16 +43,28 @@ export function balanceOf({ address }: Token): bigint {
 /** How much a signed order could spend. ETH counts, because it turns into WETH on the way. */
 export function spendable(token: Token): bigint {
   if (token !== WETH) return balanceOf(token)
-  const ether = balanceOf(ETH)
-  return balanceOf(WETH) + (ether > GAS_RESERVE ? ether - GAS_RESERVE : 0n)
+  return balanceOf(WETH) + wrappable(balanceOf(ETH))
+}
+
+const wrappable = (ether: bigint) => (ether > GAS_RESERVE ? ether - GAS_RESERVE : 0n)
+
+/** What waiting missions still count on. */
+export const reservedOf = (token: Token, account: Address) => committed(token, account, missions.value, reports.value)
+
+/** How much ETH a new order turns into WETH, as far as the last look at the wallet goes. */
+export function wrapFor(amount: bigint, account: Address): bigint {
+  return toWrap(amount, { wrapped: balanceOf(WETH), ether: wrappable(balanceOf(ETH)), committed: reservedOf(WETH, account) })
 }
 
 /** Gets a token ready for a signed order: turns ETH into WETH where it falls short, and lets Seaport move it. */
 export async function makeSpendable(token: Token, amount: bigint, account: Address, step: (text: string) => void): Promise<void> {
-  const held = await readBalance(token.address, account)
-  if (token === WETH && held < amount) {
-    step('Turning ETH into WETH')
-    await wrap(amount - held)
+  if (token === WETH) {
+    const [wrapped, ether] = await Promise.all([readBalance(WETH.address, account), readBalance(ETH.address, account)])
+    const missing = toWrap(amount, { wrapped, ether: wrappable(ether), committed: reservedOf(WETH, account) })
+    if (missing > 0n) {
+      step('Turning ETH into WETH')
+      await wrap(missing)
+    }
   }
   if ((await readAllowance(token.address, account)) < amount) {
     step(`Letting Seaport move ${token.symbol}`)

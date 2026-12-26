@@ -17,6 +17,7 @@ import { openServer } from './config.ts'
 import { refreshSession } from './credits-desk.ts'
 import { makeSpendable, remember } from './funds.ts'
 import { rangesOfChange } from './history.ts'
+import { reports, type MissionReport, type MissionStatus } from './mission-reports.ts'
 import { composeExit, composeMission, totalOf, type MissionDraft } from './order.ts'
 import { cancelSwaps, readCounter, signSwap } from './seaport.ts'
 import { WETH, type Token } from './tokens.ts'
@@ -31,21 +32,8 @@ export interface Target {
   check: TokenCheck
 }
 
-type MissionStatus = 'active' | 'done' | 'stopped' | 'expired' | 'invalid' | 'gone'
-
-export interface MissionReport {
-  status: MissionStatus
-  runs: number
-  /** Totals of the trades that ran, as anyone can read them on the chain. */
-  spent?: bigint
-  received?: bigint
-  /** What a round trip sold of the tokens it had bought. A big sale can take several trades. */
-  sale?: { sold: bigint; returned: bigint }
-}
-
 /** What agents that think wrote down, oldest first. */
 export const diaries = signal<Record<string, DiaryEntry[]>>({})
-export const reports = signal<Record<string, MissionReport>>({})
 
 const INSPECTION_LASTS_MS = 300_000
 const inspections = new Map<Address, { target: Target; madeAt: number }>()

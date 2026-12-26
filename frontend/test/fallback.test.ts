@@ -1,22 +1,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { firstToAnswer } from '../src/app/fallback.ts'
+import { firstToAccept } from '../src/app/fallback.ts'
 
 const failing = (status?: number) => Object.assign(new Error('failed'), { status })
 
 test('a busy model or one that cannot prove its enclave makes room for the next', async () => {
   const asked: string[] = []
-  await firstToAnswer(['a', 'b', 'c', 'd'], async (model) => {
+  const stream = await firstToAccept(['a', 'b', 'c', 'd'], async (model) => {
     asked.push(model)
     if (model === 'a') throw failing(503)
     if (model === 'b') throw failing()
+    return `answer of ${model}`
   })
-  assert.deepEqual(asked, ['a', 'b', 'c'])
+  assert.deepEqual([asked, stream], [['a', 'b', 'c'], 'answer of c'])
 })
 
 test('missing credits are not the fault of a model', async () => {
   const asked: string[] = []
-  const attempt = firstToAnswer(['a', 'b'], async (model) => {
+  const attempt = firstToAccept(['a', 'b'], async (model) => {
     asked.push(model)
     throw failing(402)
   })
@@ -26,6 +27,6 @@ test('missing credits are not the fault of a model', async () => {
 
 test('gives up after three models, with the last reason', async () => {
   let asked = 0
-  await assert.rejects(firstToAnswer(['a', 'b', 'c', 'd'], async () => Promise.reject(failing(500 + ++asked))), { status: 503 })
+  await assert.rejects(firstToAccept(['a', 'b', 'c', 'd'], async () => Promise.reject(failing(500 + ++asked))), { status: 503 })
   assert.equal(asked, 3)
 })

@@ -55,13 +55,14 @@ function chainWith(trades: FakeTrade[], head = 5_000_000) {
     },
     getTransactionReceipt: async ({ hash }: { hash: Hex }) => {
       const { user = ALICE, gets, fraction = [1n, 1n], bonus = 0n } = trades.find(({ block }) => hashOf(block) === hash)!
-      const paid = (to: Address, amount: bigint, token = gets[0]) => ({
+      const paid = (to: Address, amount: bigint, token = gets[0], from = OPERATOR) => ({
         address: token,
-        topics: encodeEventTopics({ abi: erc20Abi, eventName: 'Transfer', args: { from: OPERATOR, to } }),
+        topics: encodeEventTopics({ abi: erc20Abi, eventName: 'Transfer', args: { from, to } }),
         data: toHex(amount, { size: 32 }),
       })
       const minimum = (gets[1] * fraction[0]) / fraction[1]
-      return { logs: [paid(user, minimum), paid(user, bonus), paid(OPERATOR, 1_000n), paid(user, 1_000n, OPERATOR)] }
+      const roundTrip = [paid(user, 5_000n), paid(OPERATOR, 5_000n, gets[0], user)]
+      return { logs: [paid(user, minimum), paid(user, bonus), paid(OPERATOR, 1_000n), paid(user, 1_000n, OPERATOR), ...roundTrip] }
     },
     getLogs: async ({ args, fromBlock, toBlock }: { args: { zone: Address }; fromBlock: bigint; toBlock: bigint }) => {
       if (chain.isDown) throw new Error('RPC is down')

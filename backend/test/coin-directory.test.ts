@@ -203,6 +203,9 @@ test('coins that borrow the name or the ticker of our own are left out, even whi
     { digit: '6', name: 'New', symbol: 'UN$EE' },
     { digit: '7', name: 'ᴜɴꜱᴇᴇ', symbol: 'U' },
     { digit: '8', name: 'Unsee Token', symbol: 'U' },
+    { digit: '9', name: 'New', symbol: '$$UNSEE$' },
+    { digit: 'b', name: 'UN$SEENO', symbol: 'U' },
+    { digit: 'c', name: 'The $UNSEE', symbol: 'U' },
   ]
   assert.deepEqual(await listed(...copies), [token('1')])
   assert.deepEqual(await listed(...copies, { digit: 'a', name: 'Unseeno', symbol: 'UNSEE' }), [token('a'), token('1')])

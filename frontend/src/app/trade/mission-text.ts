@@ -1,5 +1,5 @@
-import type { MissionReport } from '../agent-desk.ts'
 import type { Mission } from '../belongings.ts'
+import type { MissionReport } from '../mission-reports.ts'
 import { FLOOR_TOLERANCE_PERCENT, triggerPriceOf, type MissionDraft } from '../order.ts'
 import { WETH, type Token } from '../tokens.ts'
 import { describeAmount, formatChange, formatEthPrice, plural, timeLeft } from '../units.ts'

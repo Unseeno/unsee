@@ -133,7 +133,8 @@ export class CoinDirectory {
     if (names.some(isDisguised)) return true
     if (!project) return false
     const [name, symbol] = [project.name.toLowerCase(), project.symbol.toLowerCase()]
-    return names.some((text) => {
+    // A dollar sign decorates a ticker or stands for an S.
+    return names.flatMap((text) => [text.replaceAll('$', ''), text.replaceAll('$', 's')]).some((text) => {
       const words = plainWords(text)
       const joined = words.join('')
       return joined.includes(name) || joined === symbol || words.includes(symbol)
@@ -198,14 +199,14 @@ function isDisguised(text: string): boolean {
 }
 
 /** What people put in place of the letters in our name. */
-const LOOKALIKES: Record<string, string> = { 0: 'o', 3: 'e', 5: 's', $: 's', ᴜ: 'u', ɴ: 'n', ꜱ: 's', ᴇ: 'e', ᴏ: 'o' }
+const LOOKALIKES: Record<string, string> = { 0: 'o', 3: 'e', 5: 's', ᴜ: 'u', ɴ: 'n', ꜱ: 's', ᴇ: 'e', ᴏ: 'o' }
 
 /** A name as a hasty reader takes it in: without accents, capitals or lookalikes. */
 function plainWords(text: string): string[] {
   return text
     .normalize('NFKD')
     .toLowerCase()
-    .replaceAll(/\p{M}|^\$/gu, '')
+    .replaceAll(/\p{M}/gu, '')
     .replaceAll(/./gu, (letter) => LOOKALIKES[letter] ?? letter)
     .split(/[^\p{L}\p{N}]+/u)
 }

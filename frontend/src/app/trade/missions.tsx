@@ -2,11 +2,16 @@ import { useSignal } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
 import { dissolve } from '../../demos/dissolve.ts'
 import type { DiaryEntry } from '../../../../backend/src/agent/thinker.ts'
-import { cancelOnChain, diaries, forgetMission, refreshDiary, refreshMissions, reports, stopMission, type MissionReport } from '../agent-desk.ts'
+import { cancelOnChain, diaries, forgetMission, refreshDiary, refreshMissions, stopMission } from '../agent-desk.ts'
 import { missions, type Mission } from '../belongings.ts'
+import { stillNeeds } from '../commitments.ts'
+import { balanceOf, holdings } from '../funds.ts'
 import { meltMascot, prefersStillness } from '../mascot.ts'
+import { reports, type MissionReport } from '../mission-reports.ts'
 import { Problem, useAction, useRefresh } from '../parts.tsx'
 import { ask } from '../sheet.ts'
+import { describeAmount } from '../units.ts'
+import { account } from '../wallet.ts'
 import { reportText } from './mission-text.ts'
 
 export function Missions() {
@@ -35,6 +40,8 @@ function MissionCard({ mission, report }: { mission: Mission; report: MissionRep
   const words = useSignal('')
   const { isBusy, problem, run } = useAction()
   const isWorking = isActive(report)
+  const isOwn = holdings.value && account.value === mission.account
+  const missing = isOwn ? stillNeeds(mission, mission.spends, report) - balanceOf(mission.spends) : 0n
 
   useEffect(() => {
     if (isWorking) words.value = mission.sentence
@@ -53,6 +60,7 @@ function MissionCard({ mission, report }: { mission: Mission; report: MissionRep
       <p class="report" role="status">
         {reportText(mission, report, Date.now() / 1_000)}
       </p>
+      {missing > 0n && <p class="hint">Your wallet is {describeAmount(missing, mission.spends)} short. It can’t finish until the money is there.</p>}
       {mission.diaryKeys && <Diary mission={mission} isWorking={isWorking} />}
       <Problem>{problem.value}</Problem>
       <div class="choices">

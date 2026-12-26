@@ -3,7 +3,7 @@ import { createDefaultAmdCpuVerifier, createDefaultIntelCpuVerifier, createDefau
 import { session } from './belongings.ts'
 import { openServer } from './config.ts'
 import { refreshSession, sessionCredits } from './credits-desk.ts'
-import { firstToAnswer } from './fallback.ts'
+import { firstToAccept } from './fallback.ts'
 
 const MAX_ANSWER_TOKENS = 2_048
 /** The list also has models that draw, listen or sort. These families hold conversations. */
@@ -44,7 +44,7 @@ export async function readModels(): Promise<Model[]> {
     .toSorted((a, b) => Number(b.id === FAVOURITE) - Number(a.id === FAVOURITE) || a.price.output - b.price.output)
 }
 
-/** Asks the first of these models, and the next ones if it can't answer. */
+/** Asks the first of these models, and the next ones if it doesn't take the question. An answer that breaks off is not asked for again, because it costs credits. */
 export async function askModel(models: readonly string[], question: string): Promise<void> {
   const history = conversation.value
   const index = history.length
@@ -65,20 +65,20 @@ export async function askModel(models: readonly string[], question: string): Pro
     { role: 'user' as const, content: question },
   ]
   try {
-    await firstToAnswer(models, async (model) => {
-      change({ model, answer: '' })
-      const stream = await client.chat.completions.create({ model, stream: true, max_tokens: MAX_ANSWER_TOKENS, messages })
-      let id = ''
-      let answer = ''
-      for await (const chunk of stream) {
-        id = chunk.id
-        answer += chunk.choices[0]?.delta?.content ?? ''
-        change({ answer })
-      }
-      // Some models spend every token on thinking.
-      if (!answer.trim()) throw new Error('The model had no answer. Try again or pick another one')
-      change({ proof: (await isSigned(client, id)) ? 'verified' : 'failed' })
+    const stream = await firstToAccept(models, (model) => {
+      change({ model })
+      return client.chat.completions.create({ model, stream: true, max_tokens: MAX_ANSWER_TOKENS, messages })
     })
+    let id = ''
+    let answer = ''
+    for await (const chunk of stream) {
+      id = chunk.id
+      answer += chunk.choices[0]?.delta?.content ?? ''
+      change({ answer })
+    }
+    // Some models spend every token on thinking.
+    if (!answer.trim()) throw new Error('The model had no answer. Try again or pick another one')
+    change({ proof: (await isSigned(client, id)) ? 'verified' : 'failed' })
   } catch (error) {
     conversation.value = conversation.value.filter((_, at) => at !== index)
     throw error

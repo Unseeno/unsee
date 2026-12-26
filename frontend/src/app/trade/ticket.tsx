@@ -8,7 +8,7 @@ import { inspectToken, prepareMission, sendMission, updatePrice, type Target } f
 import { exactAmount } from '../chain.ts'
 import { openServer, server } from '../config.ts'
 import { sessionCredits } from '../credits-desk.ts'
-import { balanceOf, deskFunds, holdings, refreshDeskFunds, refreshHoldings, spendable } from '../funds.ts'
+import { balanceOf, deskFunds, holdings, refreshDeskFunds, refreshHoldings, reservedOf, spendable, wrapFor } from '../funds.ts'
 import { SMALL_TRADE, deskLimit, isTiny, totalOf, type Condition, type MissionDraft } from '../order.ts'
 import { MissingCredits, Problem, useAction, useRefresh } from '../parts.tsx'
 import { readAllowance } from '../seaport.ts'
@@ -363,7 +363,9 @@ async function propose(inspected: Target, ticket: Draft, condition: Condition, a
   const total = totalOf(mission)
   const isJudged = condition.kind === 'judged'
   const sentence = describeMission(mission, token, price)
-  const willWrap = isBuy && balanceOf(WETH) < total
+  const wraps = isBuy ? wrapFor(total, owner) : 0n
+  const reserved = reservedOf(spends, owner)
+  const isStretched = reserved > 0n && spendable(spends) < total + reserved
   let ready: Awaited<ReturnType<typeof prepareMission>> | undefined
 
   ask({
@@ -380,7 +382,7 @@ async function propose(inspected: Target, ticket: Draft, condition: Condition, a
       `${formatCredits(costOf(mission)!)}, paid by a session without a name.`,
     ],
     visible: [
-      ...(willWrap ? [`Now: you turned ${describeAmount(total - balanceOf(WETH), ETH)} into WETH, the form of ETH a signature can move.`] : []),
+      ...(wraps > 0n ? [`Now: you turned ${describeAmount(wraps, ETH)} into WETH, the form of ETH a signature can move.`] : []),
       ...(allowedSpending < total ? [`Now: you let Seaport move your ${spends.symbol}. It’s the contract OpenSea trades on, and it needs your signature every time.`] : []),
       ...(mission.exit && allowedSelling === 0n ? [`Now: you let Seaport move your ${token.symbol} as well. That hints at what you plan to buy.`] : []),
       `After ${isJudged ? 'each part' : 'a trade'}: your address swapped ${describeAmount(mission.amount, spends)} for ${receives.symbol} through Unseeno.`,
@@ -389,6 +391,7 @@ async function propose(inspected: Target, ticket: Draft, condition: Condition, a
     note: [
       `We take ${openServer().protocolFeeBps / 100}% of each trade and the network cost. The least you accept already counts both in.`,
       'Your money stays in your wallet until then. If you spend it elsewhere, the agent can’t trade.',
+      isStretched && `Your other missions count on ${describeAmount(reserved, spends)} too, and you don’t have enough for all. Whichever trades first gets it, and the rest wait.`,
       mission.exit && exitNote(mission, price),
     ]
       .filter(Boolean)
