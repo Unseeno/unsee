@@ -10,7 +10,7 @@ const MAX_ANSWER_TOKENS = 2_048
 const CHAT_MODELS = /^(qwen\/qwen3\.\d+-|z-ai\/glm|deepseek-ai\/deepseek|moonshotai\/kimi)/i
 
 /** Did best when we gave every model the same tasks. The others follow from cheap to expensive. */
-const FAVOURITE = 'Qwen/Qwen3.8-27B'
+const FAVOURITE = 'deepseek-ai/DeepSeek-V4.1-Flash-1214'
 
 export interface Model {
   id: string
