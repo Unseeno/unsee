@@ -38,7 +38,8 @@ export function reportText(mission: ReportedMission, report: MissionReport | und
       const left = timeLeft(expiresAt - now)
       if (report?.sale) return `${trade} ${left} left.`
       if (exitHash && report?.received) return `${trade} Now it watches your exit. ${left} left.`
-      return runs > 1 ? `${report?.runs ?? 0} of ${runs} runs done. ${left} left.` : `Waiting in the dark. ${left} left.`
+      if (runs > 1) return `${report?.runs ?? 0} of ${runs} runs done. ${left} left.`
+      return trade ? `${trade} The rest is still waiting. ${left} left.` : `Waiting in the dark. ${left} left.`
     }
     case 'done':
       return `Done, and the rule is erased. ${trade}`

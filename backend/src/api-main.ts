@@ -33,6 +33,7 @@ const jobs = new JobStore(db)
 sessions.releaseHolds()
 
 const prices = new PriceFeed({
+  db,
   readSqrtPrice: (poolId) => readSqrtPrice(client, config.POOL_MANAGER_ADDRESS, poolId),
   projectPool,
   warmUpMs: config.PRICE_WARM_UP_SECONDS * 1_000,

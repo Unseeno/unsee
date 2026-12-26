@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { isAddressEqual, zeroAddress, type Address, type Hex } from 'viem'
 import { ETH_USD_POOL_ID, STABLECOINS } from '../chain/addresses.ts'
 import { poolIdOf, type PoolKey } from '../chain/pools.ts'
@@ -6,6 +7,7 @@ import { AppError } from '../errors.ts'
 const WINDOW_MS = 10 * 60_000
 
 interface PriceFeedOptions {
+  db: DatabaseSync
   readSqrtPrice: (poolId: Hex) => Promise<bigint>
   /** ETH pool of the project token. Missing until the token has launched. */
   projectPool?: PoolKey
@@ -15,21 +17,19 @@ interface PriceFeedOptions {
 }
 
 interface Sample {
-  time: number
-  poolId: Hex
   sqrtPrice: bigint
+  /** The start of the unbroken history that this sample belongs to. */
+  watchedSince: number
 }
 
 /**
  * Prices credits from Uniswap pools. It charges the highest amount seen in the last ten minutes,
- * so pushing a pool price up for a moment does not buy cheap credits. After a start or a gap it has
- * no such history, so it refuses ETH and the project token until the warm-up is over.
+ * so pushing a pool price up for a moment does not buy cheap credits. The samples survive a restart.
+ * After a longer gap there are none, so it refuses ETH and the project token until the warm-up is over.
  */
 export class PriceFeed {
   readonly #options: PriceFeedOptions
   readonly #now: () => number
-  #samples: Sample[] = []
-  readonly #watchedSince = new Map<Hex, number>()
 
   constructor(options: PriceFeedOptions) {
     this.#options = options
@@ -39,8 +39,8 @@ export class PriceFeed {
   /** Call regularly, for example once a minute. */
   async sample(): Promise<void> {
     const { projectPool } = this.#options
-    await this.#highestSqrtPrice(ETH_USD_POOL_ID)
-    if (projectPool) await this.#highestSqrtPrice(poolIdOf(projectPool))
+    await this.#recentSamples(ETH_USD_POOL_ID)
+    if (projectPool) await this.#recentSamples(poolIdOf(projectPool))
   }
 
   /** Raw amount of `asset` worth `micros` millionths of a dollar, or undefined if it is not accepted. */
@@ -58,21 +58,23 @@ export class PriceFeed {
   }
 
   async #settledSqrtPrice(poolId: Hex): Promise<bigint> {
-    const sqrtPrice = await this.#highestSqrtPrice(poolId)
-    if (this.#now() - this.#watchedSince.get(poolId)! < this.#options.warmUpMs) {
+    const samples = await this.#recentSamples(poolId)
+    if (this.#now() - samples[0]!.watchedSince < this.#options.warmUpMs) {
       throw new AppError(503, 'PRICES_NOT_READY', 'Prices are being collected. Try again in a few minutes or pay with a stablecoin')
     }
-    return sqrtPrice
+    return samples.reduce((highest, { sqrtPrice }) => (sqrtPrice > highest ? sqrtPrice : highest), 0n)
   }
 
-  async #highestSqrtPrice(poolId: Hex): Promise<bigint> {
-    const current = { time: this.#now(), poolId, sqrtPrice: await this.#options.readSqrtPrice(poolId) }
-    this.#samples = this.#samples.filter((sample) => sample.time > current.time - WINDOW_MS)
-    if (!this.#samples.some((sample) => sample.poolId === poolId)) this.#watchedSince.set(poolId, current.time)
-    this.#samples.push(current)
-    return this.#samples
-      .filter((sample) => sample.poolId === poolId)
-      .reduce((highest, { sqrtPrice }) => (sqrtPrice > highest ? sqrtPrice : highest), 0n)
+  /** Takes a sample and returns it with those of the last ten minutes. */
+  async #recentSamples(poolId: Hex): Promise<Sample[]> {
+    const { db, readSqrtPrice } = this.#options
+    const sqrtPrice = await readSqrtPrice(poolId)
+    const time = this.#now()
+    db.prepare('DELETE FROM price_samples WHERE time <= ?').run(time - WINDOW_MS)
+    const rows = db.prepare('SELECT sqrt_price, watched_since FROM price_samples WHERE pool_id = ?').all(poolId) as { sqrt_price: string; watched_since: number }[]
+    const watchedSince = rows[0]?.watched_since ?? time
+    db.prepare('INSERT INTO price_samples (pool_id, time, watched_since, sqrt_price) VALUES (?, ?, ?, ?)').run(poolId, time, watchedSince, String(sqrtPrice))
+    return [...rows.map((row) => ({ sqrtPrice: BigInt(row.sqrt_price), watchedSince: row.watched_since })), { sqrtPrice, watchedSince }]
   }
 }
 

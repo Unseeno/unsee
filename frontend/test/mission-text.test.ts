@@ -30,6 +30,11 @@ test('waits in the dark before the first trade', () => {
   assert.match(reportText(roundTrip, { status: 'active', runs: 0 }, NOW), /^Waiting in the dark\. .+ left\.$/)
 })
 
+test('an order that found a counterpart for only a part says what has traded already', () => {
+  const order = { ...roundTrip, exitHash: undefined }
+  const partly = { ...bought, runs: 0 }
+  assert.match(reportText(order, partly, NOW), /swapped 0\.1 ETH for 27,070 HKT.* The rest is still waiting\. .+ left\.$/)
+})
 test('the line in the chart says what a waiting mission will do', () => {
   assert.equal(lineTitle({ spends: WETH }), 'Your buy')
   assert.equal(lineTitle({ spends: HKT }), 'Your sell')

@@ -8,6 +8,7 @@ import { networkFeeOn } from '../../src/chain/network-fee.ts'
 import { readSqrtPrice, type PoolKey } from '../../src/chain/pools.ts'
 import { checkToken } from '../../src/chain/token-check.ts'
 import { PriceFeed } from '../../src/credits/prices.ts'
+import { openDatabase } from '../../src/db.ts'
 
 const client = createInkClient('https://rpc-gel.inkonchain.com')
 const HKT_POOL: PoolKey = {
@@ -36,7 +37,7 @@ test('the network fee covers more than the execution gas alone', async () => {
 })
 
 test('the ETH price from the pool is plausible', async () => {
-  const feed = new PriceFeed({ readSqrtPrice: (poolId) => readSqrtPrice(client, POOL_MANAGER, poolId), warmUpMs: 0 })
+  const feed = new PriceFeed({ db: openDatabase(':memory:'), readSqrtPrice: (poolId) => readSqrtPrice(client, POOL_MANAGER, poolId), warmUpMs: 0 })
   const weiPerHundredDollars = await feed.amountFor(zeroAddress, 100_000_000)
   const dollarsPerEth = (100n * parseEther('1')) / weiPerHundredDollars!
   assert.ok(dollarsPerEth > 500n && dollarsPerEth < 50_000n, `ETH at ${dollarsPerEth} USD from pool ${ETH_USD_POOL_ID}`)

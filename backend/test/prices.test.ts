@@ -4,6 +4,7 @@ import { parseEther, zeroAddress, type Address, type Hex } from 'viem'
 import { ETH_USD_POOL_ID, STABLECOINS } from '../src/chain/addresses.ts'
 import { poolIdOf, type PoolKey } from '../src/chain/pools.ts'
 import { PriceFeed } from '../src/credits/prices.ts'
+import { openDatabase } from '../src/db.ts'
 
 const projectToken: Address = '0x00000000000000000000000000000000000000aa'
 const projectPool: PoolKey = { currency0: zeroAddress, currency1: projectToken, fee: 0, tickSpacing: 60, hooks: zeroAddress }
@@ -12,12 +13,14 @@ const Q96 = 2n ** 96n
 let sqrtPrices: Map<Hex, bigint>
 let now: number
 let feed: PriceFeed
+let db: ReturnType<typeof openDatabase>
 
 const createFeed = (warmUpMs: number) =>
-  new PriceFeed({ readSqrtPrice: async (poolId) => sqrtPrices.get(poolId)!, projectPool, warmUpMs, now: () => now })
+  new PriceFeed({ db, readSqrtPrice: async (poolId) => sqrtPrices.get(poolId)!, projectPool, warmUpMs, now: () => now })
 
 beforeEach(() => {
   now = 0
+  db = openDatabase(':memory:')
   // 1 micro-dollar buys 4e8 wei, so 1 ETH costs 2,500 USD. One ETH buys 10,000 project tokens.
   sqrtPrices = new Map([
     [ETH_USD_POOL_ID, 20_000n * Q96],
@@ -34,7 +37,7 @@ test('prices ETH, stablecoins and the project token', async () => {
 
 test('refuses other assets, and the project token before it has a pool', async () => {
   assert.equal(await feed.amountFor('0x00000000000000000000000000000000000000bb', 1), undefined)
-  const early = new PriceFeed({ readSqrtPrice: async () => Q96, warmUpMs: 0, now: () => now })
+  const early = new PriceFeed({ db, readSqrtPrice: async () => Q96, warmUpMs: 0, now: () => now })
   assert.equal(await early.amountFor(projectToken, 1), undefined)
 })
 
@@ -65,6 +68,15 @@ test('after a start it takes stablecoins only, until it has watched the pools lo
   await assert.rejects(restarted.amountFor(projectToken, 5), { status: 503, code: 'PRICES_NOT_READY' })
 
   now += 5 * 60_000
+  assert.equal(await restarted.amountFor(zeroAddress, 2_500_000_000), parseEther('1'))
+  assert.equal(await restarted.amountFor(projectToken, 2_500_000_000), parseEther('10000'))
+})
+
+test('a quick restart keeps what it has seen, both the warm-up and the highest price', async () => {
+  await createFeed(5 * 60_000).sample()
+  now += 5 * 60_000
+  sqrtPrices.set(poolIdOf(projectPool), 50n * Q96)
+  const restarted = createFeed(5 * 60_000)
   assert.equal(await restarted.amountFor(zeroAddress, 2_500_000_000), parseEther('1'))
   assert.equal(await restarted.amountFor(projectToken, 2_500_000_000), parseEther('10000'))
 })

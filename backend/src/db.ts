@@ -20,6 +20,13 @@ const SCHEMA = `
     message_hash TEXT PRIMARY KEY
   ) STRICT, WITHOUT ROWID;
 
+  CREATE TABLE IF NOT EXISTS price_samples (
+    pool_id TEXT NOT NULL,
+    time INTEGER NOT NULL,
+    watched_since INTEGER NOT NULL,
+    sqrt_price TEXT NOT NULL
+  ) STRICT;
+
   CREATE TABLE IF NOT EXISTS daily_claims (
     account TEXT NOT NULL,
     day INTEGER NOT NULL,
