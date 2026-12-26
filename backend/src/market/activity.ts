@@ -36,7 +36,7 @@ interface ActivityOptions {
   /** Settles every mission. An order counts if it names this wallet and this wallet sent the transaction. */
   operator: Address
   historySeconds: number
-  /** Wallets we test with. They would make the numbers look better than they are. */
+  /** Wallets we trade with ourselves. Their trades are shown, but they are not counted as users. */
   ownWallets: Address[]
 }
 
@@ -72,17 +72,18 @@ export class ActivityIndex {
   /** Undefined until the whole window has been read once. */
   view(): Activity | undefined {
     if (!this.#isComplete) return undefined
+    const isOurs = (wallet: Address) => this.#options.ownWallets.some((own) => isAddressEqual(own, wallet))
     return {
       since: this.#since,
       trades: this.#trades.length,
-      wallets: new Set(this.#trades.map(({ wallet }) => wallet)).size,
+      wallets: new Set(this.#trades.map(({ wallet }) => wallet).filter((wallet) => !isOurs(wallet))).size,
       eth: this.#trades.reduce((sum, { eth }) => sum + eth, 0),
       recent: this.#trades.slice(-RECENT_TRADES).reverse().map(({ wallet: _, ...trade }) => trade),
     }
   }
 
   async #read(from: number, to: number, genesisTime: number): Promise<void> {
-    const { client, operator, ownWallets } = this.#options
+    const { client, operator } = this.#options
     const logs = await client.getLogs({
       address: SEAPORT,
       event: getAbiItem({ abi: seaportAbi, name: 'OrderFulfilled' }),
@@ -97,7 +98,7 @@ export class ActivityIndex {
       // Anybody can name the operator in an order and settle it themselves.
       const settlements = isAddressEqual(sender, operator) ? settlementsIn(input) : []
       return settlements
-        .filter(({ settler, offerer }) => isAddressEqual(settler, operator) && !ownWallets.some((own) => isAddressEqual(own, offerer)))
+        .filter(({ settler }) => isAddressEqual(settler, operator))
         .map((settlement) => ({ hash, time: genesisTime + Number(blockNumber), wallet: settlement.offerer, ...tradeOf(settlement, events) }))
     })
     this.#trades.push(...trades.flat())

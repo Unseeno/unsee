@@ -98,10 +98,11 @@ test('adds up what the engine settled, newest first and without wallets', async 
   assert.ok(chain.queries.every(({ zone, from, to }) => zone === OPERATOR && to - from < 10_000))
 })
 
-test("leaves out our own wallets' trades", async () => {
+test("shows our own wallets' trades, but does not count them as users", async () => {
   const index = indexOf(chainWith([{ block: 4_999_000, user: OURS, gives: [WETH, 1n], gets: [COIN, 1n] }]).client)
   await index.sync()
-  assert.equal(index.view()!.trades, 0)
+  const { trades, wallets, recent } = index.view()!
+  assert.deepEqual([trades, wallets, recent.length], [1, 0, 1])
 })
 
 test('ignores orders that only name the engine but were settled by somebody else', async () => {
