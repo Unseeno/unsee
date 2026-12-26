@@ -48,7 +48,7 @@ Checked on Ink mainnet:
 | `eth_getLogs` limit | 1000 blocks per request |
 
 - `npm run stack` and the live tests run on an anvil fork started with `--disable-min-priority-fee`. Anvil's usual 1 gwei tip is about 500 times Ink's price. Their temporary files go to `backend/cache/`.
-- The launchpad hook on the HKT pool rejects a buy and a sell in the same block with `SandwichBlocked()`. The engine retries in a later block. The token check simulates the buy and the sell in separate blocks through `eth_simulateV1`. It sells through Seaport like a mission, with a new buyer and a new amount each time, so a token has little to recognise the check by. An owner can still change a token's rules after the check.
+- The launchpad hook on the HKT pool rejects a buy and a sell in the same block with `SandwichBlocked()`. The engine retries in a later block. The token check simulates the buy and the sell in separate blocks through `eth_simulateV1`. It trades like a mission, with an operator, a signed Seaport order, and new accounts and amounts each time, so a token has little to recognise the check by. An owner can still change a token's rules after the check.
 
 ## Server
 
@@ -71,7 +71,7 @@ The browser verifies the enclave itself. Intel and NVIDIA refuse requests from w
 - ETH and token prices are the least favourable to the buyer in the last ten minutes. After a start, the API takes stablecoins only until it has watched the pools for `PRICE_WARM_UP_SECONDS`.
 - `POST /holders/status` returns what is left to claim today, which is nothing after a claim. Repeating the same claim still returns the same signatures.
 - The seller's address is part of the encrypted deal, so a copied deal cannot be passed off under another address.
-- Everyone writes with their own key for each deal. The salt of the seller's order names the seller's key, so nobody else with the link can write as the seller.
+- Everyone writes with their own key for each deal. The salt of the seller's order names the seller's key, so nobody else with the link can write as the seller. The app opens a deal only if its seller signed the terms.
 - Creating an OTC deal costs `OTC_DEAL_CREDITS`. Reading and answering a deal is free for anyone who has the link. The store takes 2,000 active deals.
 
 ### Agent engine

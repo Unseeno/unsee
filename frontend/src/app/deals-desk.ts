@@ -103,8 +103,8 @@ export async function readTalk({ id, secret, signed }: Deal): Promise<Message[]>
   const { messages } = await openServer().api.get<{ messages: { ciphertext: Hex }[] }>(`/otc/deals/${id}/messages`)
   const voice = voiceIn(id)
   const me = voice && privateKeyToAccount(voice).address
-  return (await readMessages(messages, { id, secret, salt: signed.terms.salt })).map(({ writer, isFromSeller, text }) => ({
-    from: writer === me ? undefined : isFromSeller ? 'Seller' : `Guest ${writer.slice(2, 6)}`,
+  return (await readMessages(messages, { id, secret, salt: signed.terms.salt })).map(({ writer, guest, text }) => ({
+    from: writer === me ? undefined : guest === undefined ? 'Seller' : `Guest ${guest}`,
     text,
   }))
 }

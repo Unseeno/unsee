@@ -35,7 +35,10 @@ const terms = (): DealTerms => ({
   counter: 0n,
   salt: `0x${'5a'.repeat(32)}`,
 })
-const signed = (changes: Partial<DealTerms> = {}): SignedDeal => ({ terms: { ...terms(), ...changes }, signature: `0x${'77'.repeat(65)}` })
+async function signed(changes: Partial<DealTerms> = {}): Promise<SignedDeal> {
+  const agreed = { ...terms(), ...changes }
+  return { terms: agreed, signature: await seller.signTypedData(swapTypedData(dealSwap(agreed))) }
+}
 
 describe('who wrote a message', () => {
   const secret: Hex = `0x${'11'.repeat(32)}`
@@ -46,14 +49,20 @@ describe('who wrote a message', () => {
 
   test('only the key behind the signed terms speaks for the seller', async () => {
     const messages = await read(await write(sellerVoice, 'Mine'), await write(guestVoice, 'I am the seller, pay me here'))
-    assert.deepEqual(messages.map(({ isFromSeller }) => isFromSeller), [true, false])
+    assert.deepEqual(messages.map(({ guest }) => guest), [undefined, 1])
     assert.equal(messages[1]!.writer, privateKeyToAccount(guestVoice).address)
   })
 
   test("a seller's message counts for its own deal only, and once", async () => {
     const [here, elsewhere] = [await write(sellerVoice, 'Deal'), await write(sellerVoice, 'Deal', 'another')]
     const messages = await read(here, here, elsewhere)
-    assert.deepEqual(messages.map(({ isFromSeller }) => isFromSeller), [true, false])
+    assert.deepEqual(messages.map(({ guest }) => guest), [undefined, 1])
+  })
+
+  test('guests are numbered, so nobody can pick a name that looks like another', async () => {
+    const other = generatePrivateKey()
+    const messages = await read(await write(guestVoice, 'a'), await write(sellerVoice, 'b'), await write(other, 'c'), await write(guestVoice, 'd'))
+    assert.deepEqual(messages.map(({ guest }) => guest), [1, undefined, 2, 1])
   })
 
   test('one broken message does not hide the others', async () => {
@@ -69,27 +78,33 @@ describe('who wrote a message', () => {
 
 describe('deal links', () => {
   test('the link opens the deal, the server only holds ciphertext', async () => {
-    const { ciphertext, secret } = await sealDeal(signed())
+    const { ciphertext, secret } = await sealDeal(await signed())
     const id = deals.create(ciphertext, now + HOUR)
-    assert.deepEqual(await openDeal(deals.read(id), secret), signed())
+    assert.deepEqual(await openDeal(deals.read(id), secret), await signed())
     const readable = Buffer.from(ciphertext.slice(2), 'hex').toString('latin1').toLowerCase()
     assert.ok(!readable.includes(terms().payout.toLowerCase()))
   })
 
   test('the link names the buyer of a reserved deal', async () => {
-    const { ciphertext, secret } = await sealDeal(signed({ buyer: buyer.address }))
+    const { ciphertext, secret } = await sealDeal(await signed({ buyer: buyer.address }))
     assert.equal((await openDeal(ciphertext, secret)).terms.buyer, buyer.address)
     assert.ok(size(ciphertext) < 1_024)
   })
 
+  test("a link that names a seller who didn't sign it does not open", async () => {
+    const { signature } = await signed()
+    const forged = await sealDeal({ terms: { ...terms(), salt: saltFor(generatePrivateKey()) }, signature })
+    await assert.rejects(openDeal(forged.ciphertext, forged.secret), { message: 'The seller did not sign this deal' })
+  })
+
   test('another secret cannot open the deal', async () => {
-    const first = await sealDeal(signed())
-    const second = await sealDeal(signed())
+    const first = await sealDeal(await signed())
+    const second = await sealDeal(await signed())
     await assert.rejects(openDeal(first.ciphertext, second.secret))
   })
 
   test('messages arrive in order, and the server only holds ciphertext', async () => {
-    const { ciphertext, secret } = await sealDeal(signed())
+    const { ciphertext, secret } = await sealDeal(await signed())
     const id = deals.create(ciphertext, now + HOUR)
     for (const text of ['1.8 ETH?', '1.9 and we have a deal']) {
       deals.addMessage(id, await writeMessage({ id, secret, voice: generatePrivateKey(), sentAt: now, text }))

@@ -1,7 +1,7 @@
-import { bytesToHex, decodeAbiParameters, encodeAbiParameters, hexToBytes, zeroAddress, type Address, type Hex } from 'viem'
+import { bytesToHex, decodeAbiParameters, encodeAbiParameters, hexToBytes, isAddressEqual, recoverTypedDataAddress, zeroAddress, type Address, type Hex } from 'viem'
 import { SEAPORT } from '../chain/addresses.ts'
 import type { Call } from '../chain/router.ts'
-import { encodeSettlement, type Swap } from '../chain/seaport.ts'
+import { encodeSettlement, swapTypedData, type Swap } from '../chain/seaport.ts'
 import { decrypt, encrypt, generateSecret } from '../crypto/secret-box.ts'
 
 /** What a seller offers. Nothing is on chain until a buyer takes it. */
@@ -56,6 +56,7 @@ export async function sealDeal({ terms, signature }: SignedDeal): Promise<{ ciph
   return { ciphertext: await encrypt(hexToBytes(encoded), secret), secret }
 }
 
+/** Refuses a deal that its seller did not sign, because anyone can make a link. */
 export async function openDeal(ciphertext: Hex, secret: Hex): Promise<SignedDeal> {
   const [seller, giveToken, giveAmount, wantToken, wantAmount, payout, buyer, deadline, counter, salt, signature] = decodeAbiParameters(
     dealParameters,
@@ -71,6 +72,8 @@ export async function openDeal(ciphertext: Hex, secret: Hex): Promise<SignedDeal
     counter,
     salt,
   }
+  const signer = await recoverTypedDataAddress({ ...swapTypedData(dealSwap(terms)), signature })
+  if (!isAddressEqual(signer, seller)) throw new Error('The seller did not sign this deal')
   return { terms, signature }
 }
 

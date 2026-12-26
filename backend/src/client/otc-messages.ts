@@ -5,7 +5,8 @@ import { decrypt, encrypt } from '../crypto/secret-box.ts'
 export interface DealMessage {
   /** The address of the key that signed it. Everyone has another one for each deal. */
   writer: Address
-  isFromSeller: boolean
+  /** Counts everyone but the seller in order of their first message. Undefined for the seller. */
+  guest: number | undefined
   text: string
 }
 
@@ -41,11 +42,15 @@ export async function readMessages(
   const sellerVoice = sliceHex(salt, 12)
   const opened = await Promise.all(stored.map(({ ciphertext }) => openMessage(ciphertext, id, secret).catch(() => undefined)))
   const messages = new Map<string, DealMessage>()
+  const guests: Address[] = []
   for (const message of opened) {
     if (!message) continue
     const { writer, sentAt, text } = message
     const key = `${writer} ${sentAt} ${text}`
-    if (!messages.has(key)) messages.set(key, { writer, isFromSeller: isAddressEqual(writer, sellerVoice), text })
+    if (messages.has(key)) continue
+    const isFromSeller = isAddressEqual(writer, sellerVoice)
+    if (!isFromSeller && !guests.includes(writer)) guests.push(writer)
+    messages.set(key, { writer, guest: isFromSeller ? undefined : guests.indexOf(writer) + 1, text })
   }
   return [...messages.values()]
 }

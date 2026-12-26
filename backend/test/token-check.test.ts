@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { zeroAddress, type Address, type Hex } from 'viem'
+import { SEAPORT } from '../src/chain/addresses.ts'
 import type { InkClient } from '../src/chain/client.ts'
 import { checkToken } from '../src/chain/token-check.ts'
 import { devAccount, startChain } from './support/chain.ts'
@@ -59,6 +60,21 @@ test('a token that lets nobody else move it is a trap, because missions sell thr
   await chain.testClient.setCode({ address: original, bytecode: (await chain.publicClient.getCode({ address: token }))! })
   await chain.testClient.setCode({ address: token, bytecode: withoutTransferFrom(original) })
   assert.deepEqual(await checkToken(chain.publicClient, poolKey), { tradable: false, failedAt: 'sell' })
+})
+
+test('the sale looks like a mission: Seaport moves the tokens, and an ordinary account sent the transaction', async (context) => {
+  const chain = await startChain()
+  context.after(() => chain.stop())
+  await installInkContracts(chain)
+  const calls: { account: Address; to: Address }[] = []
+  const simulateBlocks = async (request: Parameters<typeof chain.publicClient.simulateBlocks>[0]) => {
+    calls.push(...(request.blocks.flatMap((block) => block.calls) as typeof calls))
+    return chain.publicClient.simulateBlocks(request)
+  }
+  const client = { ...chain.publicClient, simulateBlocks } as unknown as InkClient
+  assert.ok((await checkToken(client, await createPool(chain))).tradable)
+  assert.ok(calls.some(({ to }) => to === SEAPORT))
+  assert.ok(calls.every(({ account }) => account !== SEAPORT))
 })
 
 /** Passes every call on to the original token, except transferFrom, which reverts. */
