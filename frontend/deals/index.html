@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Private deals: Unseeno</title>
+    <meta name="description" content="Settle an OTC trade through an encrypted link. Both sides move in one transaction, or not at all." />
+    <!-- include head -->
+  </head>
+  <body>
+    <!-- include masthead -->
+
+    <main id="main">
+      <section class="opening">
+        <h1 style="--fit: 16.4"><span>Nobody has</span> <span>to send first.</span></h1>
+        <div class="pitch">
+          <p>
+            Make a deal, send the link, done. Your goods stay in your wallet and leave it only in the same transaction
+            that pays you.
+          </p>
+          <a class="button" href="/app/#deals">Make a deal</a>
+        </div>
+      </section>
+
+      <section class="deal">
+        <p class="link" aria-label="A deal link. The last part is the key."><span>/app/#deals/</span><span class="private">k9Qe2vXw</span></p>
+        <p>
+          The blue part is the key that opens the terms. Browsers never send that part to a server, so we store a deal we
+          can’t read. Whoever has the full link can.
+        </p>
+      </section>
+
+      <section class="steps">
+        <h2>From handshake to settled</h2>
+        <p>White cards happen in public. Blue ones don’t.</p>
+        <ol>
+          <li><h3>Write the terms</h3><p>What you give, what you want, and until when. Your browser encrypts them before they reach us.</p></li>
+          <li><h3>Sign it</h3><p>Your signature allows this one swap and nothing else. The tokens stay with you. The first time, you also allow Seaport to move them, in public.</p></li>
+          <li><h3>Send the link</h3><p>In a chat, on paper, however you like. The other side opens it and can answer in the same encrypted thread.</p></li>
+          <li class="public"><h3>Settle in one go</h3><p>They pay, and both sides move in one transaction. Until then you can call it off.</p></li>
+        </ol>
+      </section>
+      <section class="sight">
+        <h2>Who sees what</h2>
+        <table>
+            <thead>
+              <tr><td></td><th scope="col">You</th><th scope="col">Our server</th><th scope="col">Everyone</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">The terms, before it settles</th><td data-who="You" class="seen">Both of you</td><td data-who="Our server">No, only ciphertext</td><td data-who="Everyone">No</td></tr>
+              <tr><th scope="row">Your messages</th><td data-who="You" class="seen">Both of you</td><td data-who="Our server">No, only ciphertext</td><td data-who="Everyone">No</td></tr>
+              <tr><th scope="row">The settled deal</th><td data-who="You" class="seen">Yes</td><td data-who="Our server" class="seen">Yes</td><td data-who="Everyone" class="seen">Yes, amounts and addresses</td></tr>
+            </tbody>
+        </table>
+      </section>
+      <section class="facts">
+        <h2>What it costs</h2>
+        <dl>
+          <div><dt>1 credit</dt><dd>To make a deal. It keeps spam out. Opening and answering are free.</dd></div>
+          <div><dt>No cut</dt><dd>We take nothing from the deal itself. Whoever pays also pays the network fee.</dd></div>
+          <div><dt>Your deadline</dt><dd>Up to 30 days. After it passes, nobody can take it.</dd></div>
+        </dl>
+      </section>
+      <section class="limits">
+        <h2>What it can’t hide</h2>
+        <div>
+          <ul>
+            <li>The settled deal is public, and calling one off puts its terms on the chain.</li>
+            <li>The seller can spend the goods before you pay. Then the deal can’t go through, and your payment stays with you.</li>
+            <li>The link is the key. Send it to the wrong person and they can read the deal.</li>
+            <li>Tokens that tax transfers bring the buyer less than the deal says.</li>
+          </ul>
+          <p><a href="/docs/#deals">Read the details in the docs</a></p>
+        </div>
+      </section>
+      <p class="next">What are credits? <a href="/token/">See how the token works</a></p>
+    </main>
+
+    <!-- include footer -->
+  </body>
+</html>

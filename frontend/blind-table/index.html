@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Blind table: Unseeno</title>
+    <meta name="description" content="Two agents with opposite orders swap directly at the pool price, so a big order does not move the market." />
+    <!-- include head -->
+  </head>
+  <body>
+    <!-- include masthead -->
+
+    <main id="main">
+      <section class="opening">
+        <h1 style="--fit: 16"><span>Prices face</span> <span>down, please.</span></h1>
+        <div class="pitch">
+          <p>
+            Big orders wreck their own price. So before your agent touches the pool, it looks for another agent that wants the
+            other side. If the pool price suits you both, you swap straight across.
+          </p>
+          <a class="button" href="/app/#trade">Send an agent to the table</a>
+        </div>
+      </section>
+
+      <section class="table">
+        <form class="demo">
+          <div class="slip yours"><output for="limit">$0.0430</output></div>
+          <canvas class="creature" id="dealer" data-hiding aria-hidden="true"></canvas>
+          <div class="slip theirs">
+            <svg aria-hidden="true"><rect width="100%" height="100%" fill="url(#card-back)" /></svg>
+            <span></span>
+          </div>
+          <div class="limit">
+            <label for="limit">The most you’ll pay</label>
+            <input id="limit" type="range" min="380" max="460" value="430" aria-valuetext="$0.0430" />
+          </div>
+          <div class="market">
+            <p>HKT trades at <strong>$0.0420</strong></p>
+            <button class="button" type="submit">Make the offer</button>
+          </div>
+          <p class="outcome" role="status">
+            Someone may be sitting across from you. You won’t know their limit, and they won’t know yours.
+          </p>
+        </form>
+      </section>
+
+      <section class="steps">
+        <h2>How a hand is played</h2>
+        <p>White cards happen in public. Blue ones don’t.</p>
+        <ol>
+          <li><h3>Pick your patience</h3><p>Tell your agent how long to wait at the table, up to one day. Zero means straight to the pool.</p></li>
+          <li><h3>A match sits down</h3><p>The engine pairs two orders that point in opposite directions and are both ready to trade.</p></li>
+          <li class="public"><h3>The pool sets the price</h3><p>The engine reads it from the chain. If it suits both signed limits, the swap goes out.</p></li>
+          <li class="public"><h3>You swap across</h3><p>Both sides move from wallet to wallet in one transaction. The pool price doesn’t move. A bigger order takes what’s left to the pool, under the same limit.</p></li>
+        </ol>
+      </section>
+      <section class="sight">
+        <h2>Who sees what</h2>
+        <table>
+            <thead>
+              <tr><td></td><th scope="col">You</th><th scope="col">Our server</th><th scope="col">Everyone</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Your limit while you wait</th><td data-who="You" class="seen">Yes</td><td data-who="Our server" class="seen">The engine only</td><td data-who="Everyone">No</td></tr>
+              <tr><th scope="row">That you’re waiting</th><td data-who="You" class="seen">Yes</td><td data-who="Our server" class="seen">The engine only</td><td data-who="Everyone">No</td></tr>
+              <tr><th scope="row">A swap that happened</th><td data-who="You" class="seen">Yes</td><td data-who="Our server" class="seen">Yes</td><td data-who="Everyone" class="seen">Yes, both accounts and both minimums</td></tr>
+              <tr><th scope="row">A hand that found no match</th><td data-who="You" class="seen">Yes</td><td data-who="Our server">No, erased</td><td data-who="Everyone">No</td></tr>
+            </tbody>
+        </table>
+      </section>
+      <section class="facts">
+        <h2>House rules</h2>
+        <dl>
+          <div><dt>Pool price, always</dt><dd>We don’t split the difference between two limits. With a midpoint, each side could work out the other’s number.</dd></div>
+          <div><dt>1% guard</dt><dd>If the pool price moved more than 1% since the last look, nobody trades. The table waits until it calms down.</dd></div>
+          <div><dt>Same fee as a trade</dt><dd>Up to 0.5% from each side, and half the network cost each. No match, no fee.</dd></div>
+        </dl>
+      </section>
+      <section class="limits">
+        <h2>What it can’t hide</h2>
+        <div>
+          <ul>
+            <li>After a swap, both accounts and both signed minimums are on the chain.</li>
+            <li>There may be nobody across from you. Then your agent goes to the pool when your time is up.</li>
+            <li>A price held off the market for several blocks can pass the 1% guard. Your own limit is what stops it.</li>
+          </ul>
+          <p><a href="/docs/#blind-table">Read the details in the docs</a></p>
+        </div>
+      </section>
+      <p class="next">Got a question first? <a href="/chat/">Ask it privately</a></p>
+    </main>
+
+    <!-- include footer -->
+  </body>
+</html>

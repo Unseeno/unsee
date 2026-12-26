@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Unseeno: private trading on Ink</title>
+    <meta
+      name="description"
+      content="Anonymous trading on Ink: a private AI agent, a blind table, fresh wallets, AI chat with no name and deals by link."
+    />
+    <!-- include head -->
+  </head>
+  <body>
+    <!-- include masthead -->
+
+    <main id="main">
+      <section class="hero">
+        <h1 aria-label="They won’t see it coming.">
+          <span aria-hidden="true">They won’t</span>
+          <span class="split" aria-hidden="true"><span>see it</span><span>coming</span></span>
+        </h1>
+        <canvas class="creature" id="lead" data-rising aria-hidden="true"></canvas>
+        <p class="pitch">
+          Every wallet on Ink has an audience. Unseeno hides what you’re about to do, and who is doing it: your orders, your
+          questions, your name and your deals.
+        </p>
+        <p class="actions">
+          <a class="button" href="#offers">See what we hide</a>
+          <a href="/docs/">Read the docs</a>
+        </p>
+      </section>
+
+      <section class="audience">
+        <div class="coins" aria-hidden="true"></div>
+        <h2>Your wallet has an audience</h2>
+        <p>
+          Balances, trades, waiting orders: a public chain shows them all, and bots read faster than you do. Here is what that
+          costs you, and what we built about it.
+        </p>
+      </section>
+
+      <section class="offers" id="offers" aria-label="Problems and what we offer">
+        <article class="offer">
+          <div class="problem">
+            <h2>Bots read your open orders.</h2>
+            <p>A public order broadcasts your strategy before it fills.</p>
+            <p class="art order" aria-hidden="true"><span>Buy 5 ETH</span><span>if it drops 15%</span></p>
+          </div>
+          <div class="answer">
+            <h3>Hire a private agent.</h3>
+            <p>
+              Sign one rule. It waits off the chain, trades inside the limits you signed, and then the rule is erased from
+              our server. Your money stays in your wallet until it trades.
+            </p>
+            <a class="button" href="/agent/">Meet the agent</a>
+            <svg class="art" viewBox="0 0 40 24" aria-hidden="true"><use href="#hat" /></svg>
+          </div>
+        </article>
+
+        <article class="offer">
+          <div class="problem">
+            <h2>Big orders wreck their own price.</h2>
+            <p>The more you buy from a pool, the more you pay for the last bit of it.</p>
+            <svg class="art slide" viewBox="0 0 400 150" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 128H150L172 118 196 96 214 100 240 58 262 62 300 14H400" />
+            </svg>
+          </div>
+          <div class="answer">
+            <h3>Sit at the blind table.</h3>
+            <p>
+              Your agent first looks for one that wants the opposite trade. If the pool price suits both, they swap directly
+              and the pool never moves.
+            </p>
+            <a class="button" href="/blind-table/">Take a seat</a>
+            <div class="art hand" aria-hidden="true"><span><svg viewBox="0 0 40 24"><use href="#hat" /></svg></span><span><svg viewBox="0 0 40 24"><use href="#hat" /></svg></span></div>
+          </div>
+        </article>
+
+        <article class="offer">
+          <div class="problem">
+            <h2>Chatbots remember what you ask.</h2>
+            <p>Your questions sit next to your name, your email and your card.</p>
+            <p class="art question" aria-hidden="true">“How do I hide this from my boss?”</p>
+          </div>
+          <div class="answer">
+            <h3>Ask with no name.</h3>
+            <p>
+              No account. Your words are encrypted in the browser and opened only inside the model’s enclave. We pass along
+              text we can’t read.
+            </p>
+            <a class="button" href="/chat/">Try the chat</a>
+            <p class="art cipher" aria-hidden="true">qZ8vR1xLw0Tn5KfYb7uE2sHdJ9cGmPaXo4iV</p>
+          </div>
+        </article>
+
+        <article class="offer">
+          <div class="problem">
+            <h2>One payment shows your whole wallet.</h2>
+            <p>Whoever gets your address gets your balance and your history with it.</p>
+            <ul class="art history" aria-hidden="true">
+              <li><span>Rent</span><span>0.41 ETH</span></li>
+              <li><span>Salary</span><span>1.90 ETH</span></li>
+              <li><span>That token</span><span>−3.20 ETH</span></li>
+            </ul>
+          </div>
+          <div class="answer">
+            <h3>Trade from a fresh wallet.</h3>
+            <p>
+              One press makes a wallet with no past. Fill it from an exchange, and your trades come from an address that
+              nobody knows is yours.
+            </p>
+            <a class="button" href="/wallet/">Become nobody</a>
+            <svg class="art" viewBox="0 0 250 66" aria-hidden="true"><use href="#hat" x="0" y="0" width="34" height="20" /><use href="#hat" x="42" y="0" width="34" height="20" /><use href="#hat" x="84" y="0" width="34" height="20" /><use href="#hat" x="126" y="0" width="34" height="20" /><use href="#hat" x="168" y="0" width="34" height="20" /><use href="#hat" x="210" y="0" width="34" height="20" /><use href="#hat" x="0" y="23" width="34" height="20" /><use href="#hat" x="42" y="23" width="34" height="20" /><use href="#hat" x="84" y="23" width="34" height="20" /><use href="#hat" x="126" y="23" width="34" height="20" /><use href="#hat" x="168" y="23" width="34" height="20" /><use href="#hat" x="210" y="23" width="34" height="20" /><use href="#hat" x="0" y="46" width="34" height="20" /><use href="#hat" x="42" y="46" width="34" height="20" /><use href="#hat" x="84" y="46" width="34" height="20" /><use href="#hat" x="126" y="46" width="34" height="20" /><use href="#hat" x="168" y="46" width="34" height="20" /><use href="#hat" x="210" y="46" width="34" height="20" /></svg>
+          </div>
+        </article>
+
+        <article class="offer">
+          <div class="problem">
+            <h2>“You send first.” “No, you.”</h2>
+            <p>Private trades between strangers end in a chat group and a leap of faith.</p>
+            <svg class="art" viewBox="0 0 520 96" aria-hidden="true">
+              <ellipse cx="36" cy="48" rx="33" ry="46" /><circle cx="52" cy="50" r="15" fill="#fff" /><ellipse cx="112" cy="48" rx="33" ry="46" /><circle cx="128" cy="50" r="15" fill="#fff" />
+              <ellipse cx="408" cy="48" rx="33" ry="46" /><circle cx="392" cy="50" r="15" fill="#fff" /><ellipse cx="484" cy="48" rx="33" ry="46" /><circle cx="468" cy="50" r="15" fill="#fff" />
+            </svg>
+          </div>
+          <div class="answer">
+            <h3>Settle it by link.</h3>
+            <p>
+              Send one link. The terms are encrypted, your goods stay in your wallet, and both sides move in a single
+              transaction or not at all.
+            </p>
+            <a class="button" href="/deals/">See a deal</a>
+            <p class="art key" aria-hidden="true">#k9Qe2vXw</p>
+          </div>
+        </article>
+      </section>
+
+      <section class="token">
+        <h2>Own the ink. <span>Skip the refill.</span></h2>
+        <canvas class="creature" id="holder" aria-hidden="true"></canvas>
+        <div>
+          <p>Every feature runs on credits. Buy them once and spend them under no name.</p>
+          <p>Hold $UNSEE and new credits are yours every day. Nothing to stake, nothing to lock.</p>
+          <a class="button" href="/token/">How $UNSEE works</a>
+        </div>
+      </section>
+
+      <section class="limits">
+        <h2>What it can’t hide</h2>
+        <div>
+          <ul>
+            <li>We’re new, and no outside firm has audited our code yet. Start small.</li>
+            <li>A trade is public the moment it runs.</li>
+            <li>Your IP address and your timing can still give you away.</li>
+          </ul>
+          <p class="dare">Now ask any other privacy product for its list.</p>
+          <p><a href="/docs/#limits">Read the full list</a></p>
+        </div>
+      </section>
+    </main>
+
+    <!-- include footer -->
+  </body>
+</html>

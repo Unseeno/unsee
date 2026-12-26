@@ -1,0 +1,81 @@
+import type { MissionReport } from '../agent-desk.ts'
+import type { Mission } from '../belongings.ts'
+import { FLOOR_TOLERANCE_PERCENT, triggerPriceOf, type MissionDraft } from '../order.ts'
+import { WETH, type Token } from '../tokens.ts'
+import { describeAmount, formatChange, formatEthPrice, plural, timeLeft } from '../units.ts'
+import { distanceOf } from './draft.ts'
+
+export type ReportedMission = Pick<Mission, 'runs' | 'expiresAt' | 'exitHash' | 'spends' | 'receives'>
+
+/** A sale leaves up to this share of the tokens, because orders trade in steps. */
+const UNSOLD_PERCENT = 1n
+
+const isSold = ({ sale, received = 0n }: MissionReport): boolean => sale !== undefined && sale.sold * 100n >= received * (100n - UNSOLD_PERCENT)
+
+function tradeText({ spends, receives }: ReportedMission, report: MissionReport | undefined): string {
+  if (report?.spent === undefined || report.received === undefined) return ''
+  const swap = `Everyone can see that you swapped ${describeAmount(report.spent, spends)} for ${describeAmount(report.received, receives)}`
+  const { sale, spent } = report
+  if (!sale) return `${swap}.`
+  const returned = describeAmount(sale.returned, spends)
+  if (!isSold(report)) return `${swap}, and sold ${describeAmount(sale.sold, receives)} of it for ${returned} so far.`
+  const result = formatChange((Number(sale.returned) / Number(spent) - 1) * 100)
+  return `${swap}, and sold again for ${returned}. That is ${result}, fees included.`
+}
+
+/** What the card of a mission says. `now` is in Unix seconds. */
+export function reportText(mission: ReportedMission, report: MissionReport | undefined, now: number): string {
+  const { runs, expiresAt, exitHash } = mission
+  const trade = tradeText(mission, report)
+  switch (report?.status) {
+    case undefined:
+    case 'active': {
+      // The sale is on the chain a moment before the server closes the mission.
+      if (report && isSold(report)) return trade
+      const left = timeLeft(expiresAt - now)
+      if (report?.sale) return `${trade} ${left} left.`
+      if (exitHash && report?.received) return `${trade} Now it watches your exit. ${left} left.`
+      return runs > 1 ? `${report?.runs ?? 0} of ${runs} runs done. ${left} left.` : `Waiting in the dark. ${left} left.`
+    }
+    case 'done':
+      return `Done, and the rule is erased. ${trade}`
+    case 'stopped':
+      return `Stopped. Our server has erased the rule. ${trade}`
+    case 'invalid':
+      return 'The engine could not use this order, so it erased it. Nothing was traded.'
+    case 'expired':
+    case 'gone':
+      return `Time is up and the rule is erased. ${trade || 'Nothing was traded.'}`
+  }
+}
+
+/** What a round trip can't promise. */
+export function exitNote({ exit, trigger, days, tolerancePercent }: MissionDraft, price: bigint): string {
+  const from = `The percentages count from ${formatEthPrice(triggerPriceOf(trigger, price))} ETH, before fees.`
+  const limit =
+    exit?.kind === 'price_above'
+      ? `It never sells more than ${tolerancePercent}% below your target.`
+      : `A crash can jump past your floor. Then it sells for less, but never more than ${FLOOR_TOLERANCE_PERCENT}% below it. If the price falls further at once, you keep the coins.`
+  return `${from} ${limit} After ${plural(days, 'day')} it stops watching, and unsold coins stay in your wallet.`
+}
+
+export function describeMission(mission: MissionDraft, token: Token, price: bigint): string {
+  const { exit } = mission
+  const entry = describeTrade(mission, token, price)
+  if (!exit) return entry
+  const distance = (at: bigint) => formatChange(distanceOf(at, triggerPriceOf(mission.trigger, price)))
+  const at = exit.kind === 'price_outside' ? `${distance(exit.target)} or ${distance(exit.floor)}` : distance(exit.price)
+  return `${entry}. Then sell at ${at}`
+}
+
+function describeTrade({ side, amount, trigger, runs, everyHours }: MissionDraft, token: Token, price: bigint): string {
+  if (trigger.kind === 'judged') {
+    const total = describeAmount(amount * BigInt(runs), side === 'buy' ? WETH : token)
+    const goal = side === 'buy' ? `Buy ${token.symbol} with ${total}` : `Sell ${total}`
+    return `${goal} in ${runs} parts, whenever the AI sees a good moment${trigger.brief && `. “${trigger.brief}”`}`
+  }
+  const deal = side === 'buy' ? `Buy ${token.symbol} with ${describeAmount(amount, WETH)}` : `Sell ${describeAmount(amount, token)}`
+  if (trigger.kind === 'now') return `${deal} right now`
+  if (trigger.kind === 'repeats') return `${deal}, ${runs} times, ${plural(everyHours, 'hour')} apart`
+  return `${deal} once it ${trigger.kind} to ${formatEthPrice(triggerPriceOf(trigger, price))} ETH`
+}

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Private AI chat: Unseeno</title>
+    <meta name="description" content="AI chat with no account. Encrypted in your browser, opened only inside the model’s enclave, paid with credits that carry no name." />
+    <!-- include head -->
+  </head>
+  <body>
+    <!-- include masthead -->
+
+    <main id="main">
+      <section class="opening">
+        <h1 style="--fit: 14.8"><span>Ask what you’d</span> <span>never search.</span></h1>
+        <div class="pitch">
+          <p>
+            No account, no email, no history on our side. Type something: the lower text is made in your browser, and that kind
+            of text is all our server passes along.
+          </p>
+          <a class="button" href="/app/#chat">Ask your question</a>
+        </div>
+      </section>
+
+      <section class="chat">
+        <div class="private">
+          <label for="question">You ask</label>
+          <input id="question" type="text" maxlength="90" value="Can my landlord really do that?" autocomplete="off" />
+          <p id="sealed">We get</p>
+          <output aria-labelledby="sealed" aria-live="off" for="question"></output>
+        </div>
+      </section>
+
+      <section class="steps">
+        <h2>Where your words go</h2>
+        <p>Every card is blue: none of this is public.</p>
+        <ol>
+          <li><h3>Locked in your browser</h3><p>Your message is encrypted to the model’s enclave before it leaves the page.</p></li>
+          <li><h3>Past us, unread</h3><p>Our server forwards it and counts the tokens, so we know what to charge. It has no key to open it.</p></li>
+          <li><h3>Opened in the enclave</h3><p>The model runs on NEAR AI Cloud inside hardware that seals off its memory, even from the people who run the machine.</p></li>
+          <li><h3>Signed on the way back</h3><p>Each answer comes with a signature from the enclave, so you can check who wrote it.</p></li>
+        </ol>
+      </section>
+      <section class="sight">
+        <h2>Who sees what</h2>
+        <table>
+            <thead>
+              <tr><td></td><th scope="col">You</th><th scope="col">Our server</th><th scope="col">Everyone</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">What you ask</th><td data-who="You" class="seen">Yes</td><td data-who="Our server">No, only ciphertext</td><td data-who="Everyone">No</td></tr>
+              <tr><th scope="row">What it answers</th><td data-who="You" class="seen">Yes</td><td data-who="Our server">No, only ciphertext</td><td data-who="Everyone">No</td></tr>
+              <tr><th scope="row">Which model, how many tokens</th><td data-who="You" class="seen">Yes</td><td data-who="Our server" class="seen">Yes</td><td data-who="Everyone">No</td></tr>
+              <tr><th scope="row">Who bought the credits</th><td data-who="You" class="seen">Yes</td><td data-who="Our server">Not matched to the chat</td><td data-who="Everyone" class="seen">The purchase, not the chat</td></tr>
+            </tbody>
+        </table>
+      </section>
+      <section class="facts">
+        <h2>What it costs</h2>
+        <dl>
+          <div><dt>By the token</dt><dd>The model’s own price plus 20%, taken from your credits.</dd></div>
+          <div><dt>Nothing for nothing</dt><dd>If a model is full, you get everything back.</dd></div>
+          <div><dt>No subscription</dt><dd>Credits don’t belong to an account. Spend them when you like.</dd></div>
+        </dl>
+      </section>
+      <section class="limits">
+        <h2>What it can’t hide</h2>
+        <div>
+          <ul>
+            <li>The enclave runs at NEAR AI. You trust the hardware maker and the signature check, not us.</li>
+            <li>Your IP address and the time of a chat can still point at you. Add a VPN or Tor if that matters.</li>
+            <li>If you type your name, the model knows your name.</li>
+          </ul>
+          <p><a href="/docs/#chat">Read the details in the docs</a></p>
+        </div>
+      </section>
+      <p class="next">Now hide who is trading. <a href="/wallet/">Get a fresh wallet</a></p>
+    </main>
+
+    <!-- include footer -->
+  </body>
+</html>

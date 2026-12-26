@@ -1,0 +1,122 @@
+import { computed, signal } from '@preact/signals'
+import { createWalletClient, http, type Address, type Hex, type TransactionReceipt, type TypedDataDefinition } from 'viem'
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
+import { ink } from 'viem/chains'
+import type { Call } from '../../../backend/src/chain/router.ts'
+import { freshWallets, needsBackup } from './belongings.ts'
+import { browserStorage } from './browser-storage.ts'
+import { chain } from './chain.ts'
+import { persisted } from './persisted.ts'
+import { RPC_URL } from './settings.ts'
+
+const REJECTED = 4001
+/** Where wagmi remembers the wallet of the last visit. */
+const LAST_WALLET = 'wagmi.recentConnectorId'
+
+type WalletKit = typeof import('./wallet-kit.tsx')
+
+/** The visitor's own wallet, from MetaMask and the like. */
+export const connected = signal<Address | undefined>(undefined)
+const freshInUse = persisted<Address | null>('wallet-in-use', null)
+/** The fresh wallet that acts instead of the connected one. */
+export const freshWallet = computed(() => freshWallets.value.find(({ address }) => address === freshInUse.value))
+export const account = computed(() => freshWallet.value?.address ?? connected.value)
+/** Why the list of wallets could not open. */
+export const walletProblem = signal<string | undefined>(undefined)
+
+let kit: Promise<WalletKit> | undefined
+
+/** Opens the list of wallets, or the connected one, from anywhere in the app. */
+export function chooseWallet(): void {
+  walletProblem.value = undefined
+  loadKit().then(
+    ({ openMenu }) => openMenu(),
+    () => (walletProblem.value = 'The list of wallets didn’t load. Check your connection and try again.'),
+  )
+}
+
+/** Connects again to the wallet of the last visit. Everyone else is spared the download. */
+export function resumeWallet(): void {
+  if (localStorage.getItem(LAST_WALLET)) loadKit().catch(() => {})
+}
+
+function loadKit(): Promise<WalletKit> {
+  kit ??= import('./wallet-kit.tsx').then(
+    (loaded) => {
+      loaded.startKit((address) => (connected.value = address))
+      return loaded
+    },
+    (error) => {
+      kit = undefined
+      throw error
+    },
+  )
+  return kit
+}
+
+/** Makes a wallet that nobody has seen before, and uses it from now on. */
+export function makeFreshWallet(): void {
+  const key = generatePrivateKey()
+  const { address } = privateKeyToAccount(key)
+  freshWallets.update((current) => [...current, { address, key }])
+  needsBackup.update(() => true)
+  switchTo(address)
+}
+
+/** Acts as a fresh wallet, or as the connected one without an address. */
+export function switchTo(address?: Address): void {
+  freshInUse.update(() => address ?? null)
+}
+
+/** Goes up with every transaction that reached the chain, so that views know when to look again. */
+export const sentCount = signal(0)
+
+/** Sends a transaction and waits until it is on the chain. `onSent` hears of it before that. */
+export async function send({ target: to, value, data }: Call, onSent?: (hash: Hex) => void): Promise<TransactionReceipt> {
+  const { client, address } = await openWallet()
+  // A simulation names the reason when a call would fail. The wallet would only show a warning.
+  await chain.call({ account: address, to, value, data })
+  // Money must not move before the keys to it would survive a crash.
+  await browserStorage.saved()
+  const hash = await client.sendTransaction({ account: client.account, chain: ink, to, value, data })
+  onSent?.(hash)
+  const receipt = await chain.waitForTransactionReceipt({ hash })
+  sentCount.value++
+  if (receipt.status !== 'success') throw new Error('The transaction failed on the chain. Nothing was moved.')
+  return receipt
+}
+
+/** Accounts that delegate to code with EIP-7702 keep their own key, so they still work. */
+const DELEGATION_PREFIX = '0xef0100'
+
+/** Only a wallet with its own key can sign orders, and send payments that say what they are for. */
+export async function refuseContractWallet(address: Address): Promise<void> {
+  const code = await chain.getCode({ address })
+  if (code && !code.startsWith(DELEGATION_PREFIX)) throw new Error('This needs a wallet with its own key. Smart contract wallets don’t work here yet.')
+}
+
+export async function sign(typedData: { domain: object; types: object; primaryType: string; message: object }): Promise<Hex> {
+  const { client } = await openWallet()
+  return client.signTypedData({ ...(typedData as TypedDataDefinition), account: client.account })
+}
+
+/** What went wrong, in words for the person in front of the screen. */
+export function explain(error: unknown): string {
+  for (let cause = error as { code?: number; cause?: unknown } | undefined; cause; cause = cause.cause as typeof cause) {
+    if (cause.code === REJECTED) return 'You turned it down in your wallet. Nothing happened.'
+  }
+  const { shortMessage, message } = error as { shortMessage?: string; message?: string }
+  // The chat library puts the HTTP status in front of our server's own words.
+  return shortMessage ?? message?.replace(/^\d{3} /, '') ?? 'Something went wrong.'
+}
+
+async function openWallet() {
+  if (freshWallet.value) {
+    const client = createWalletClient({ account: privateKeyToAccount(freshWallet.value.key), chain: ink, transport: http(RPC_URL) })
+    return { client, address: client.account.address }
+  }
+  if (!connected.value) throw new Error('Connect a wallet first.')
+  const { walletOnInk } = await loadKit()
+  const client = await walletOnInk()
+  return { client, address: client.account.address }
+}

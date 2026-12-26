@@ -1,0 +1,777 @@
+@import '../theme.css';
+
+:root {
+  --gutter: max(clamp(1rem, 2.6vw, 3rem), env(safe-area-inset-left), env(safe-area-inset-right));
+  --card: 18px;
+  --words: clamp(1.875rem, 3.5vw, 3.75rem);
+  --title: clamp(1.5rem, 2vw, 2.125rem);
+}
+
+body {
+  min-height: 100svh;
+}
+
+.definitions {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+h3 {
+  margin: 0;
+  font: 400 1.375rem / 1.1 var(--display);
+  text-transform: uppercase;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Top of every room */
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2rem;
+  padding: 1rem var(--gutter);
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin-right: auto;
+  font: 400 1.625rem / 1 var(--display);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.wordmark img {
+  width: auto;
+  height: 2.75rem;
+}
+
+.rooms {
+  display: flex;
+  gap: 1.75rem;
+}
+
+.rooms a {
+  padding: 0.5rem 0;
+  text-decoration: none;
+}
+
+.rooms a:hover {
+  text-decoration: underline;
+}
+
+.rooms [aria-current] {
+  box-shadow: 0 3px var(--print);
+  font-weight: 700;
+}
+
+.menu-button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 2px solid;
+  border-radius: var(--radius);
+  background: none;
+  font-weight: 700;
+}
+
+.menu-button:hover {
+  background: var(--print);
+  color: var(--black);
+}
+
+main {
+  padding: 0 var(--gutter) 6rem;
+  overflow-x: clip;
+}
+
+/* The mascot stands on the desk, right where private meets public. */
+
+.marquee {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  align-items: end;
+  min-height: clamp(8rem, 15vw, 15rem);
+  pointer-events: none;
+}
+
+.marquee h1 {
+  padding-bottom: 1.25rem;
+  font-size: clamp(2.75rem, 6.6vw, 7.25rem);
+}
+
+.creature {
+  aspect-ratio: 1.6;
+  background: url('/creature.webp') center / 100% 100% no-repeat;
+}
+
+.creature.drawn {
+  background: none;
+}
+
+.marquee .creature {
+  position: absolute;
+  bottom: -1.6vw;
+  left: calc(100% * 7 / 12);
+  width: clamp(12rem, 24vw, 25rem);
+  translate: -50% 0;
+}
+
+/* A desk torn in half: blue is yours, white is everyone's. */
+
+.desk {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+}
+
+.mine,
+.theirs {
+  padding: clamp(1.25rem, 2.8vw, 3rem);
+  color: var(--black);
+}
+
+.mine {
+  border-radius: var(--card) 0 0 var(--card);
+  background: var(--ink);
+}
+
+.theirs {
+  border-radius: 0 var(--card) var(--card) 0;
+  background: var(--print);
+}
+
+.desk > * {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1.25rem;
+  min-width: 0;
+  min-height: 24rem;
+}
+
+.desk > * > h2:not(:first-child) {
+  margin-top: 1.25rem;
+}
+
+h2 {
+  font-size: var(--title);
+}
+
+:is(.mine, .theirs) .button {
+  background: var(--black);
+  color: var(--print);
+}
+
+:is(.mine, .theirs) .button:is(a, :enabled):hover {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--black);
+  color: var(--black);
+}
+
+:is(.mine, .theirs) .button:disabled {
+  background: none;
+  color: var(--black);
+}
+
+.button {
+  justify-self: start;
+}
+
+.desk > * > .button {
+  align-self: start;
+}
+
+.quiet {
+  align-self: start;
+  justify-self: start;
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.quiet:hover {
+  text-decoration-thickness: 4px;
+}
+
+.quiet:disabled {
+  text-decoration: none;
+  cursor: default;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+}
+
+.problem:empty,
+[role='status']:empty {
+  display: none;
+}
+
+.problem {
+  padding-left: 0.875rem;
+  border-left: 6px solid;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.warning {
+  font-weight: 700;
+}
+
+.full-address {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Sentences with blanks to fill in */
+
+form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.figure ~ h2 {
+  margin-top: 1.25rem;
+}
+
+.sentence {
+  font: 400 var(--words) / 1.22 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.blank {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 0.06em solid;
+  border-radius: 0;
+  appearance: none;
+  background: none;
+  font: inherit;
+  field-sizing: content;
+}
+
+button.blank {
+  line-height: 1.05;
+}
+
+.blank::placeholder {
+  color: inherit;
+  opacity: 0.62;
+}
+
+.blank.amount {
+  min-width: 1ch;
+}
+
+@supports not (field-sizing: content) {
+  .blank.amount {
+    width: 5ch;
+  }
+}
+
+input.blank.token {
+  min-width: min(100%, 12ch);
+}
+
+.sentence input.blank.token {
+  width: min(100%, 15ch);
+  field-sizing: fixed;
+}
+
+.blank:hover {
+  border-bottom-width: 0.1em;
+}
+
+select.blank {
+  padding-right: 0.62em;
+  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 6"><path d="M0 0h10L5 6Z"/></svg>') right 0.1em center / 0.38em no-repeat;
+}
+
+option {
+  background: var(--black);
+  color: var(--print);
+  font: 400 1.125rem var(--text);
+}
+
+.terms {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.terms label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.4em;
+  align-items: baseline;
+  padding: 0.35rem 0;
+}
+
+.terms .blank {
+  border-bottom-width: 2px;
+  font-weight: 700;
+}
+
+/* The public half reads like a record. */
+
+ul.record {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.record li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 1.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 3px solid;
+  overflow-wrap: anywhere;
+}
+
+.record li > span:first-child,
+.record.empty {
+  font: 400 clamp(1.5rem, 2.1vw, 2.25rem) / 1.2 var(--display);
+}
+
+.latest-block {
+  margin-top: auto;
+  padding-top: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure {
+  font: 400 clamp(2.5rem, 5vw, 5.5rem) / 1 var(--display);
+  overflow-wrap: anywhere;
+}
+
+:is(.top-up, .backup form, .haggle form) label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.top-up {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  margin-top: auto;
+}
+
+.top-up .blank {
+  font: 400 1.75rem / 1.2 var(--display);
+}
+
+.top-up label > span {
+  font: 400 1.75rem / 1.2 var(--display);
+}
+
+input:not(.blank, [type='file']),
+textarea {
+  width: 100%;
+  min-height: 2.875rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid;
+  border-radius: var(--radius);
+  background: none;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: inherit;
+  opacity: 0.7;
+}
+
+/* Missions and deals under way */
+
+.missions {
+  display: grid;
+  gap: 1.25rem;
+  padding-top: clamp(3rem, 6vw, 6rem);
+}
+
+.missions > h2,
+.holder > h2,
+.backup > h2 {
+  font-size: clamp(2.25rem, 4.6vw, 5rem);
+}
+
+.missions ul {
+  display: grid;
+  gap: 1rem;
+}
+
+.mission {
+  display: grid;
+  gap: 0.75rem;
+  padding: clamp(1.25rem, 2.4vw, 2.5rem);
+  border-radius: var(--card);
+  background: var(--ink);
+  color: var(--black);
+  transition: background-color 1.5s;
+}
+
+.mission.over {
+  background: var(--print);
+}
+
+.mission .order {
+  font: 400 var(--words) / 1.12 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.mission .button {
+  background: var(--black);
+  color: var(--print);
+}
+
+.link {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.link > span {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.link .button {
+  flex: none;
+}
+
+.haggle {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.haggle form {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.haggle ul {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.haggle li {
+  justify-self: start;
+  max-width: 34rem;
+  padding: 0.5rem 0.875rem;
+  border: 2px solid;
+  border-radius: 12px 12px 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.haggle li.own {
+  justify-self: end;
+  border-color: var(--black);
+  border-radius: 12px 12px 0 12px;
+  background: var(--black);
+  color: var(--ink);
+}
+
+/* Chat */
+
+.chat {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 1.25rem;
+  min-height: min(38rem, 72svh);
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 2rem;
+}
+
+.who .blank {
+  border-bottom-width: 2px;
+  font-weight: 700;
+}
+
+.exchanges {
+  display: grid;
+  align-content: end;
+  gap: 2rem;
+}
+
+.exchanges article {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.opener,
+.question {
+  margin: 0;
+  font: 400 clamp(1.75rem, 2.9vw, 3rem) / 1.14 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.answer {
+  max-width: 42rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat form {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+
+.sealed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+  margin-bottom: 0.5em;
+}
+
+.sealed i {
+  height: 0.8em;
+  background: var(--ink);
+}
+
+.proof {
+  font-weight: 700;
+}
+
+/* Holder credits and backups sit on the black table below the desk. */
+
+.holder,
+.backup {
+  display: grid;
+  gap: 1.25rem;
+  padding-top: clamp(3rem, 7vw, 7rem);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 2.5rem;
+  padding-top: 1rem;
+}
+
+.columns > div {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.backup > p {
+  max-width: 40rem;
+}
+
+.backup form {
+  grid-template-columns: minmax(0, 20rem) auto auto;
+  align-items: end;
+  justify-content: start;
+  gap: 1rem 1.5rem;
+}
+
+.restore {
+  cursor: pointer;
+}
+
+.restore input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.restore:focus-within {
+  outline: 3px solid;
+  outline-offset: 3px;
+}
+
+.reminder {
+  color: var(--blotter);
+}
+
+.lonely {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 40rem;
+  padding: 3rem 0;
+  font-size: 1.375rem;
+}
+
+/* Before anything is signed, both halves are read side by side. */
+
+dialog {
+  width: min(64rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  overflow-y: auto;
+  border: 2px solid var(--print);
+  border-radius: var(--card);
+  background: var(--black);
+  color: var(--print);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.78);
+}
+
+dialog[open] {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.sheet h2 {
+  font: 400 clamp(1.875rem, 4vw, 3.5rem) / 1.08 var(--display);
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.halves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.halves > section {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: clamp(1rem, 2vw, 1.75rem);
+}
+
+.halves ul {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.halves li {
+  overflow-wrap: anywhere;
+}
+
+.note {
+  max-width: 44rem;
+}
+
+@media (max-width: 63.99rem) {
+  .rooms {
+    order: 3;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+  }
+}
+
+@media (max-width: 51.99rem) {
+  main {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+
+  /* Rooms move to where the thumb is. */
+  .rooms {
+    position: fixed;
+    z-index: 3;
+    inset: auto 0 0;
+    gap: 0;
+    padding: 0 0.25rem env(safe-area-inset-bottom);
+    border-top: 2px solid;
+    background: var(--black);
+  }
+
+  .rooms a {
+    flex: 1 1 auto;
+    padding: 0.875rem 0;
+    font-size: 1rem;
+    text-align: center;
+  }
+
+  .rooms [aria-current] {
+    box-shadow: none;
+    background: var(--print);
+    color: var(--black);
+  }
+
+  .marquee {
+    display: block;
+    min-height: 0;
+    padding-top: 1.75rem;
+  }
+
+  .marquee h1 {
+    max-width: 62%;
+    padding-bottom: 1rem;
+    font-size: clamp(2.5rem, 12.5vw, 5rem);
+  }
+
+  .marquee .creature {
+    right: -1.25rem;
+    bottom: -0.9rem;
+    left: auto;
+    width: min(56%, 20rem);
+    translate: 0;
+  }
+
+  .desk,
+  .halves,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk > * {
+    min-height: 0;
+  }
+
+  .mine {
+    border-radius: var(--card) var(--card) 0 0;
+  }
+
+  .theirs {
+    border-radius: 0 0 var(--card) var(--card);
+  }
+
+  .chat {
+    min-height: 20rem;
+  }
+
+  .backup form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* RainbowKit brings its own look. Our display headings would shout its labels and addresses. */
+[data-rk] :is(h1, h2) {
+  display: block;
+  text-transform: none;
+}

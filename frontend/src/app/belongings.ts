@@ -1,0 +1,100 @@
+import type { Address, Hex } from 'viem'
+import type { SignedDeal } from '../../../backend/src/client/otc.ts'
+import type { Swap } from '../../../backend/src/chain/seaport.ts'
+import type { PendingCredit } from '../../../backend/src/client/credits.ts'
+import type { SealKeys } from '../../../backend/src/crypto/sealed-box.ts'
+import type { Quote } from '../../../backend/src/credits/quote.ts'
+import type { BlindedCredit, CreditToken } from '../../../backend/src/credits/types.ts'
+import { fromText, persisted, toText, type Persisted } from './persisted.ts'
+import type { Token } from './tokens.ts'
+
+/** Credits that are paid for or claimed, but not signed yet. */
+export interface Order {
+  pending: PendingCredit[]
+  blinded: BlindedCredit[]
+  /** What to pay for them, and the transaction that did. */
+  quote?: Quote
+  paidBy?: Hex | undefined
+  /** Set when the credits come from holding the token instead of a payment. */
+  claim?: { account: Address; day: number; signature: Hex }
+}
+
+export interface Mission {
+  /** The server's name for it, and the only way to look it up or stop it. */
+  id: string
+  /** Empty once the mission is over. */
+  sentence: string
+  orderHash: Hex
+  /** The sell of a round trip. */
+  exitHash?: Hex | undefined
+  /** What was signed. Needed to cancel it on the chain, and erased when there is nothing left to cancel. */
+  swaps: Swap[]
+  /** The latest block before it was sent, to find its trades on the chain. */
+  sentAfter: bigint
+  account: Address
+  spends: Token
+  receives: Token
+  runs: number
+  expiresAt: number
+  /** The price it waits for, in wei per whole token. Erased together with the sentence. */
+  waitsAt?: bigint | undefined
+  /** Opens the diary of an agent that thinks. */
+  diaryKeys?: SealKeys
+}
+
+export interface Deal {
+  /** Where the server keeps the encrypted terms. */
+  id: string
+  /** Opens them. */
+  secret: Hex
+  signed: SignedDeal
+  gives: { token: Token; amount: bigint }
+  wants: { token: Token; amount: bigint }
+}
+
+/** A wallet made in this browser, so its trades have no history to be recognised by. */
+export interface FreshWallet {
+  address: Address
+  key: Hex
+}
+
+/** Everything this browser holds that nobody can restore. */
+export const credits = persisted<CreditToken[]>('credits', [])
+export const orders = persisted<Order[]>('orders', [])
+export const session = persisted<string | null>('session', null)
+export const missions = persisted<Mission[]>('missions', [])
+export const deals = persisted<Deal[]>('deals', [])
+export const freshWallets = persisted<FreshWallet[]>('wallets', [])
+/** Tokens whose balance is worth a look. */
+export const familiarTokens = persisted<Token[]>('tokens', [])
+
+/** True while something was added that the last backup doesn't have. */
+export const needsBackup = persisted('needs-backup', false)
+
+type Lists = Record<'credits' | 'orders' | 'missions' | 'deals' | 'wallets' | 'tokens', unknown[]>
+
+const lists = { credits, orders, missions, deals, wallets: freshWallets, tokens: familiarTokens } as Record<keyof Lists, Persisted<unknown[]>>
+
+export function exportBelongings(): string {
+  const contents = Object.entries(lists).map(([name, list]) => [name, list.value])
+  return toText({ ...Object.fromEntries(contents), session: session.value })
+}
+
+/** Adds what is missing here. Nothing that is already in this browser gets replaced, so a second session is left out. */
+export function importBelongings(text: string): { isSessionLeftOut: boolean } {
+  const { session: savedSession, ...saved } = fromText(text) as Partial<Lists> & { session?: string }
+  for (const [name, items] of Object.entries(saved)) {
+    lists[name as keyof Lists]?.update((current) => {
+      const known = new Set(current.map(identityOf))
+      return [...current, ...items.filter((item) => !known.has(identityOf(item)))]
+    })
+  }
+  if (savedSession) session.update((current) => current ?? savedSession)
+  return { isSessionLeftOut: !!savedSession && session.value !== savedSession }
+}
+
+/** The one property that no two entries of a list share. */
+function identityOf(item: unknown): string {
+  const { message, blinded, id, address } = item as Record<string, unknown>
+  return toText(message ?? blinded ?? id ?? address)
+}

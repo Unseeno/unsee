@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Docs: Unseeno</title>
+    <meta name="description" content="How Unseeno works: credits, the private agent, the blind table, AI chat, fresh wallets, deals, fees, contracts and known limits." />
+    <!-- include head -->
+  </head>
+  <body>
+    <!-- include masthead -->
+
+    <main id="main" class="docs">
+      <nav class="contents" aria-label="On this page">
+        <a href="#start">Start here</a>
+        <a href="#wallet">Fresh wallets</a>
+        <a href="#credits">Credits</a>
+        <a href="#agent">Private agent</a>
+        <a href="#blind-table">Blind table</a>
+        <a href="#chat">AI chat</a>
+        <a href="#deals">Private deals</a>
+        <a href="#fees">Fees</a>
+        <a href="#contracts">Contracts</a>
+        <a href="#network">Ink network</a>
+        <a href="#browser">Your browser</a>
+        <a href="#api">API</a>
+        <a href="#limits">Known limits</a>
+      </nav>
+
+      <article class="manual">
+        <h1>Docs</h1>
+        <p class="lead">
+          Unseeno keeps your plans, questions and deals out of public view on Ink, and your name away from your trades. Numbers on this
+          page are the planned launch settings and can still change.
+        </p>
+
+        <section id="start">
+          <h2>Start here</h2>
+          <p>A public chain shows everything that happens on it. Unseeno works by keeping things off it until they must be there, and by breaking the link between you and what stays.</p>
+          <table>
+            <thead><tr><th scope="col">Feature</th><th scope="col">What stays private</th><th scope="col">Paid with</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><a href="/agent/">Private agent</a></th><td data-label="What stays private">Your trading rule until it runs</td><td data-label="Paid with">Credits, and a fee on finished trades</td></tr>
+              <tr><th scope="row"><a href="/blind-table/">Blind table</a></th><td data-label="What stays private">Your limit until a swap happens</td><td data-label="Paid with">Part of the agent</td></tr>
+              <tr><th scope="row"><a href="/chat/">AI chat</a></th><td data-label="What stays private">Your questions and the answers</td><td data-label="Paid with">Credits</td></tr>
+              <tr><th scope="row"><a href="/wallet/">Fresh wallet</a></th><td data-label="What stays private">Who is behind the address</td><td data-label="Paid with">Free</td></tr>
+              <tr><th scope="row"><a href="/deals/">Private deals</a></th><td data-label="What stays private">The terms until the deal settles</td><td data-label="Paid with">1 credit</td></tr>
+            </tbody>
+          </table>
+          <p>You need some ETH on Ink, and either a <a href="#wallet">fresh wallet</a> or one of your own, such as MetaMask, Rabby or Kraken Wallet.</p>
+        </section>
+
+        <section id="wallet">
+          <h2>Fresh wallets</h2>
+          <p>A fresh wallet is an ordinary Ink account whose key your browser makes and keeps. It has no history, so nothing on the chain connects it to you until you do that yourself.</p>
+          <ol>
+            <li>Make one in the <a href="/app/#wallet">Wallet room</a>.</li>
+            <li>Withdraw ETH to it from an exchange, on the Ink network. Never fund it from a wallet that people know.</li>
+            <li>Trade from it. The app signs with its key directly, so no wallet extension takes part.</li>
+            <li>When you leave, send the money back to an exchange, or to another address without your name on it.</li>
+          </ol>
+          <p>What it doesn’t do:</p>
+          <ul>
+            <li>The exchange knows which address it paid.</li>
+            <li>One transfer to or from a known wallet links the two for good.</li>
+            <li>Trades are still public. They belong to an address that nobody can name.</li>
+            <li>Our engine sees the address, because it has to trade for it.</li>
+          </ul>
+          <p>The key exists only in this browser, unencrypted, like a key in your pocket. Save a backup before you send money to it. Nobody can restore it, and it is no place for savings.</p>
+        </section>
+
+        <section id="credits">
+          <h2>Credits</h2>
+          <p>One credit is worth $0.01. Credits come in pieces of 1, 10 and 100, and each piece is signed with an RSA blind signature (RFC 9474). The server signs a scrambled version, your browser removes the scramble, and the result is valid but unknown to the server.</p>
+          <ol>
+            <li>Your browser creates the credits and scrambles them.</li>
+            <li>You pay the quoted price with a plain transfer to our treasury, in ETH, a stablecoin or $UNSEE, the project’s token.</li>
+            <li>After 5 blocks, about 5 seconds, the server signs the scrambled credits.</li>
+            <li>Your browser unscrambles them. When you use a feature, they open a session under a random name that your browser made up.</li>
+          </ol>
+          <p>Credits live in your browser. Clear its storage and they are gone, so export them first.</p>
+          <h3>Free credits for holders</h3>
+          <p>Every day 1,000 credits are set aside for people who hold $UNSEE. Your part is your part of the whole supply. What counts is the least you held at the start of yesterday, at the start of today (both UTC) and right now, so tokens bought this morning count from tomorrow on. You claim by signing a message, which costs no gas. Unclaimed credits don’t carry over.</p>
+          <p>There is nothing to stake and nothing to lock. $UNSEE is not a share in anything and pays no money.</p>
+        </section>
+
+        <section id="agent">
+          <h2>Private agent</h2>
+          <p>An agent mission is one order that your wallet signs, plus a condition for running it. The money stays in your wallet until a trade happens. The order goes through <a href="https://github.com/ProjectOpenSea/seaport">Seaport</a>, a public exchange contract that is not ours. Seaport checks the order. Our engine checks the condition.</p>
+          <table>
+            <thead><tr><th scope="col">You sign</th><th scope="col">What it does</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">What you give</th><td data-label="What it does">The most that can ever leave your wallet for this mission</td></tr>
+              <tr><th scope="row">What you get</th><td data-label="What it does">The least you accept for it, after every fee. A part of the order needs the same part of this minimum</td></tr>
+              <tr><th scope="row">Who may settle it</th><td data-label="What it does">Only our engine’s wallet. A copied signature is useless to anyone else</td></tr>
+              <tr><th scope="row">Until when</th><td data-label="What it does">After that Seaport refuses the order</td></tr>
+            </tbody>
+          </table>
+          <p>Before the first trade of a token your wallet allows Seaport to move it. The app asks for that once per token and without a limit, because a limit would tell everyone the size of your plan. Seaport can only use it for orders that you signed.</p>
+          <p>The engine lends the ETH for a trade while it settles. A single order that is bigger than its funds trades in parts, and the app tells you when a mission is too big.</p>
+          <p>The number of runs, the time between them and the condition itself are kept by our engine, not by the chain.</p>
+          <p>The condition is one of four: the price is below your number, the price is above it, the time has come for the next run, or an AI decides. A mission lasts 1 to 30 days and costs 1 credit per day, or 10 if an AI decides.</p>
+          <h3>Buy, then sell again</h3>
+          <p>A buy can carry its own exit: a target above your price, a floor below it, or both. You sign the buy and the sell together, and the agent watches the exit as soon as the buy is through. It sells what that buy brought in. The percentages count from the price you buy at, before fees.</p>
+          <p>A floor is not a guarantee. A crash can jump past it, and then the agent sells for up to 30% less than your floor. If the price falls further at once, or if time runs out, the coins stay in your wallet.</p>
+          <h3>When the AI decides</h3>
+          <p>You sign one order that may run several times, and write down what you want. Each part gets an equal share of the time, and the AI picks the moment within it.</p>
+          <ul>
+            <li>It sees prices in percent of the price at the start, volume, the latest trades, how far the price has moved from its four-hour average, and the mood on X. It doesn’t get your address or the coin’s name.</li>
+            <li>It looks again after 5 minutes to 4 hours, or earlier when the price reaches a level it chose, and on average at most every 10 minutes.</li>
+            <li>If it still waits 10 minutes before a share ends, the engine trades that part anyway, unless your words rule it out. For example, “only below 90” does. At most one part can trade ahead of its share, so one spike never takes them all.</li>
+            <li>An unclear answer never becomes a trade. If no model answers, or our prices differ from the chain, the agent waits. Parts can stay untraded because of that.</li>
+            <li>Whatever it decides, your signature caps the amount and sets the least you accept. The engine keeps the parts at least 5 minutes apart.</li>
+            <li>The model runs in an enclave. Our engine checks it and encrypts to it. The mood on X comes from Grok, which is not in an enclave. It is always asked about the same list of the most traded coins, so it can’t tell that you have a mission.</li>
+            <li>Its notes are erased when the mission ends. Its diary is encrypted to your browser and stays on the server until the time you paid for is over.</li>
+          </ul>
+          <p>The AI is not financial advice and promises no profit.</p>
+          <h3>Stopping</h3>
+          <p>Stopping a mission in the app erases it from the server, costs nothing and leaves no trace. To be certain, cancel the order on the chain as well. That costs gas and makes the order’s amounts public.</p>
+          <h3>Tokens</h3>
+          <p>Before a mission starts, the token is checked for sale blocks and transfer taxes by simulating a buy and a sell. A pass is no guarantee: a token can change its rules later. Tokens whose balances change on their own (rebasing tokens) are not supported.</p>
+        </section>
+
+        <section id="blind-table">
+          <h2>Blind table</h2>
+          <p>Two orders match when they trade the same pool in opposite directions, both conditions hold, and the pool price is within both limits. Both orders settle in one transaction, from wallet to wallet.</p>
+          <ul>
+            <li>Both sides trade at the pool’s price. A midpoint between limits would let each side work out the other’s limit.</li>
+            <li>If that price moved more than 1% since the engine last looked, seconds earlier, there is no swap.</li>
+            <li>A bigger order can be filled in part. The rest goes to the pool at the same rate or better.</li>
+            <li>An order can sit at the table for up to 24 hours. Then it goes to the pool.</li>
+          </ul>
+        </section>
+
+        <section id="chat">
+          <h2>AI chat</h2>
+          <p>Models run on NEAR AI Cloud in trusted execution environments. Your browser checks the enclave’s attestation, encrypts to its key and verifies the signature on each answer. Our server forwards ciphertext and reads only the token count.</p>
+          <p>A chat first holds the most it could cost, up to 4,096 tokens of answer, then settles for what it used. If the model is full, the whole hold comes back.</p>
+        </section>
+
+        <section id="deals">
+          <h2>Private deals</h2>
+          <p>A deal link looks like <code>/app/#deals/&lt;id&gt;/&lt;key&gt;</code>. The key opens the terms and the messages. Browsers don’t send anything after <code>#</code> to the server that hosts the page, and the app only ever asks for the id.</p>
+          <ul>
+            <li>The seller signs the deal and keeps the goods in their wallet. The buyer pays through Seaport, and both sides move in that one transaction or not at all.</li>
+            <li>The goods are not locked. If the seller spends them first, the deal shows as not covered and can’t be paid.</li>
+            <li>A deal can name its buyer. Then no one else can pay it, even with the link.</li>
+            <li>The seller can call a deal off on the chain at any time before it is paid. That makes its terms public. Otherwise it ends by itself.</li>
+            <li>With a token that taxes transfers, the buyer receives less than the deal says.</li>
+          </ul>
+        </section>
+
+        <section id="fees">
+          <h2>Fees</h2>
+          <table>
+            <thead><tr><th scope="col">For</th><th scope="col">You pay</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Agent on watch</th><td data-label="You pay">1 credit per day, or 10 if an AI decides</td></tr>
+              <tr><th scope="row">Finished agent trade</th><td data-label="You pay">Up to 0.5%, plus network cost. Your signed minimum counts after both</td></tr>
+              <tr><th scope="row">Blind table swap</th><td data-label="You pay">Up to 0.5% per side, plus half the network cost each</td></tr>
+              <tr><th scope="row">AI chat</th><td data-label="You pay">The model’s price per token plus 20%, in credits</td></tr>
+              <tr><th scope="row">Private deal</th><td data-label="You pay">1 credit to create. Buyer and seller pay only network cost for the rest</td></tr>
+            </tbody>
+          </table>
+          <p>Fees and payments go to the project’s treasury.</p>
+        </section>
+
+        <section id="contracts">
+          <h2>Contracts</h2>
+          <p>We have no contract that holds your money. The only one of ours is $UNSEE itself, at <a class="full-address" href="https://explorer.inkonchain.com/token/0x9B25Ba0D6F1BF59e4B42c8a3253a074501CD1d88">0x9B25Ba0D6F1BF59e4B42c8a3253a074501CD1d88</a>. Any other address that claims to be $UNSEE is not ours.</p>
+          <p>Everything else runs through public contracts that others built and many projects use:</p>
+          <table>
+            <thead><tr><th scope="col">Contract</th><th scope="col">What it does here</th><th scope="col">Address on Ink</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Seaport 1.6</th><td data-label="What it does">Settles missions and deals exactly as signed</td><td data-label="Address"><code>0x0000000000000068F116a894984e2DB1123eB395</code></td></tr>
+              <tr><th scope="row">Uniswap v4 pools</th><td data-label="What it does">Where trades happen and prices come from</td><td data-label="Address"><code>0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32</code></td></tr>
+              <tr><th scope="row">Uniswap router</th><td data-label="What it does">Carries a trade into the pool</td><td data-label="Address"><code>0x112908daC86e20e7241B0927479Ea3Bf935d1fa0</code></td></tr>
+              <tr><th scope="row">WETH</th><td data-label="What it does">ETH in token form, one for one</td><td data-label="Address"><code>0x4200000000000000000000000000000000000006</code></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="network">
+          <h2>Ink network</h2>
+          <table>
+            <tbody>
+              <tr><th scope="row">Chain ID</th><td><code>57073</code></td></tr>
+              <tr><th scope="row">RPC</th><td><code>https://rpc-gel.inkonchain.com</code></td></tr>
+              <tr><th scope="row">Explorer</th><td><a href="https://explorer.inkonchain.com">explorer.inkonchain.com</a></td></tr>
+              <tr><th scope="row">Currency</th><td>ETH</td></tr>
+              <tr><th scope="row">Bridge</th><td><a href="https://inkonchain.com/bridge">inkonchain.com/bridge</a></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="browser">
+          <h2>Your browser is the safe</h2>
+          <p>Fresh wallets, credits, deal keys and missions are kept in your browser’s storage. We have no copy and no way to make one. If you clear the site’s data without a backup, the money behind them is gone.</p>
+          <ul>
+            <li>Save a backup in the Credits room. It is encrypted with your password in the browser, and a wallet isn’t enough to replace it.</li>
+            <li>A backup holds spendable secrets. Whoever has the file and the password can use them.</li>
+            <li>A backup holds what existed when you saved it. Make a new one after you make a wallet or buy credits.</li>
+            <li>Chats are never stored. They end with the tab.</li>
+            <li>The app reads the chain through a public Ink node, which can see your IP address and the accounts you look at. To check an enclave, your browser also asks NVIDIA for its public keys.</li>
+          </ul>
+        </section>
+
+        <section id="api">
+          <h2>API</h2>
+          <p>The app uses the same API that you can use. Amounts travel as strings. Errors look like <code>{"error": {"code", "message"}}</code>. The base URL is <code>https://unseeno.com/api</code>.</p>
+          <table>
+            <thead><tr><th scope="col">Endpoint</th><th scope="col">What it does</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code>GET /config</code></th><td data-label="What it does">Public keys, addresses and prices</td></tr>
+              <tr><th scope="row"><code>POST /credits/quote</code>, <code>/credits/claim</code></th><td data-label="What it does">Price for credits, then the signed credits after payment</td></tr>
+              <tr><th scope="row"><code>POST /sessions</code></th><td data-label="What it does">Turns credits into a session balance</td></tr>
+              <tr><th scope="row"><code>POST /holders/status</code>, <code>/holders/claim</code></th><td data-label="What it does">Today’s free credits of a holder, and claiming them</td></tr>
+              <tr><th scope="row"><code>POST /agent/jobs</code></th><td data-label="What it does">Starts a sealed mission</td></tr>
+              <tr><th scope="row"><code>GET</code>, <code>DELETE /agent/jobs/:id</code></th><td data-label="What it does">Status of a mission, and stopping it</td></tr>
+              <tr><th scope="row"><code>GET /agent/jobs/:id/diary</code></th><td data-label="What it does">Encrypted diary of an AI mission</td></tr>
+              <tr><th scope="row"><code>POST /tokens/check</code></th><td data-label="What it does">Simulates a buy and a sell of a token</td></tr>
+              <tr><th scope="row"><code>POST /tokens/pool</code></th><td data-label="What it does">Finds the busiest Uniswap v4 pool that pairs a token with ETH</td></tr>
+              <tr><th scope="row"><code>GET /ai/models</code>, <code>/ai/v1/*</code></th><td data-label="What it does">Model list, and chat through NEAR’s SDK</td></tr>
+              <tr><th scope="row"><code>/attestation/intel/*</code>, <code>/attestation/nvidia</code></th><td data-label="What it does">Passes on what the chip makers signed, so a browser can verify the enclave</td></tr>
+              <tr><th scope="row"><code>/otc/deals</code>, <code>/otc/deals/:id/messages</code></th><td data-label="What it does">Encrypted deals and their messages</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="limits">
+          <h2>Known limits</h2>
+          <ul>
+            <li>Unseeno is new, and no outside firm has audited it. Start with small amounts.</li>
+            <li>Wallet balances, credit purchases, finished trades and settled deals are public.</li>
+            <li>A finished agent trade shows the whole signed order, including your minimum. A blind table swap shows both accounts.</li>
+            <li>Until the engine runs in an enclave that anyone can verify, whoever operates the server could technically read a waiting rule. They could also run an order before its condition holds, or give you no more than the minimum you signed. They can’t go below it, or take more than you signed.</li>
+            <li>In a thin pool someone can move the price up to your limit. The blind table’s 1% guard doesn’t stop a price that is held for several blocks.</li>
+            <li>The database is never backed up, so erased rules stay erased. If its disk fails, session balances fail with it. Keep unspent credits in your browser.</li>
+            <li>Your IP address, your timing and your amounts can still point at you.</li>
+            <li>The agent doesn’t work with smart contract wallets.</li>
+          </ul>
+        </section>
+      </article>
+    </main>
+
+    <!-- include footer -->
+  </body>
+</html>

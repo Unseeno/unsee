@@ -1,0 +1,19 @@
+node_modules/
+out/
+cache/
+broadcast/
+.env
+.env.*
+!.env.example
+!frontend/.env.production
+data/
+*.log
+secrets/
+dist/
+deploy/build/
+.vscode/
+
+# Internal notes
+reports/
+docs/wallet.md
+docs/narasi-agent.md

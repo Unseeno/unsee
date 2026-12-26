@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Private agent: Unseeno</title>
+    <meta name="description" content="A trading agent on Ink that waits off the chain, trades inside limits a contract enforces, and has its rule erased when it is done." />
+    <!-- include head -->
+  </head>
+  <body>
+    <!-- include masthead -->
+
+    <main id="main">
+      <section class="opening">
+        <h1 style="--fit: 11.4"><span>Name your price.</span> <span class="private">It waits in the dark.</span></h1>
+        <div class="pitch">
+          <p>
+            Blue is yours alone. White is on the chain, for everyone, forever. Write a mission and send the agent, then look at
+            it the way a stranger would.
+          </p>
+          <a class="button" href="/app/#trade">Send a real one</a>
+        </div>
+      </section>
+
+      <section class="agent">
+        <svg class="definitions" aria-hidden="true">
+          <filter id="dissolve" x="-10%" y="-40%" width="120%" height="200%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.011 0.028" numOctaves="3" seed="4" />
+            <feDisplacementMap in="SourceGraphic" scale="0" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </svg>
+        <form class="mission" data-stage="writing">
+          <fieldset class="viewer">
+            <legend>Look at it as</legend>
+            <label><input type="radio" name="viewer" value="you" checked /> yourself</label>
+            <label><input type="radio" name="viewer" value="stranger" /> a stranger</label>
+          </fieldset>
+
+          <p class="sentence">
+            <span class="erasable">Buy HKT when it falls <span class="whole"><select aria-label="Fall that triggers the buy">
+                <option value="5">5%</option>
+                <option value="10">10%</option>
+                <option value="15" selected>15%</option>
+                <option value="20">20%</option>
+                <option value="25">25%</option>
+              </select>,</span> spend</span>
+            <select class="turns-public" aria-label="Amount to spend">
+                <option value="0.0100">0.0100 ETH</option>
+                <option value="0.0200" selected>0.0200 ETH</option>
+                <option value="0.0500">0.0500 ETH</option>
+              </select> <span class="erasable">and get at least</span>
+            <output class="turns-public"></output>
+          </p>
+
+          <div class="chart" aria-hidden="true">
+            <svg viewBox="0 0 319 100" preserveAspectRatio="none"><polyline /></svg>
+            <span class="trigger"><span>Your trigger</span></span>
+            <span class="trade"></span>
+            <canvas class="creature" id="lookout"></canvas>
+          </div>
+
+          <div class="ledger">
+            <h2>What everyone sees</h2>
+            <ol>
+              <li>0x3f…a1 holds 0.1000 WETH</li>
+            </ol>
+          </div>
+          <div class="send">
+            <button class="button" type="submit">Send the agent</button>
+            <p role="status"></p>
+          </div>
+        </form>
+        <p class="note">A made-up market with example figures. The rest is how it works.</p>
+      </section>
+
+      <section class="steps">
+        <h2>How a mission runs</h2>
+        <p>White cards happen in public. Blue ones don’t.</p>
+        <ol>
+          <li class="public"><h3>You keep the money</h3><p>It stays in your own wallet as WETH, which is ETH in token form. Nothing to deposit, nobody to ask for it back.</p></li>
+          <li><h3>You sign the rule</h3><p>Your wallet signs the amount, the least you accept, how often it may run and when it expires.</p></li>
+          <li><h3>It goes in sealed</h3><p>Your browser encrypts the rule to the engine. The part of our server that takes your request can’t read it.</p></li>
+          <li class="public"><h3>It waits, then trades</h3><p>When the price arrives, the agent tries the blind table first if you asked for that, then the pool.</p></li>
+          <li><h3>The rule is erased</h3><p>Once the mission ends, the rule leaves our database. No archive of your strategy to leak, sell or subpoena.</p></li>
+        </ol>
+      </section>
+      <section class="facts">
+        <h2>Five kinds of mission</h2>
+        <dl>
+          <div><dt>Let the AI decide</dt><dd>Say what you want in your own words. It picks the moment for every part.</dd></div>
+          <div><dt>Buy the dip</dt><dd>Buy when the price falls to your number.</dd></div>
+          <div><dt>Buy, then sell</dt><dd>Sign the way out with the way in: a target above, a floor below. The agent sells what it bought.</dd></div>
+          <div><dt>Stop the loss</dt><dd>Sell when the price falls to your number, before you wake up.</dd></div>
+          <div><dt>Buy on repeat</dt><dd>Spend the same amount every hour, day or week.</dd></div>
+        </dl>
+      </section>
+      <section class="facts">
+        <h2>It thinks. You hold the leash.</h2>
+        <dl>
+          <div><dt>It reads the market</dt><dd>Candles, volume, who is buying and who is selling, how far the price has run, and the mood on X.</dd></div>
+          <div><dt>It doesn’t chase</dt><dd>We measured the coins on Ink before we wrote its instructions. Running after a pump was the worst habit of all.</dd></div>
+          <div><dt>It keeps a diary</dt><dd>Every time it trades or waits, it writes down why. The page is encrypted to a key that never leaves your browser.</dd></div>
+          <div><dt>It can’t go rogue</dt><dd>Your signature caps the amount and sets the worst price you accept. A wrong idea can’t break either of them.</dd></div>
+        </dl>
+        <p>The AI runs in a locked chip that our engine checks first. It gets your words and a price chart without a name, and never your address. It can be wrong, like anyone who trades.</p>
+      </section>
+      <section class="sight">
+        <h2>Who sees what</h2>
+        <table>
+            <thead>
+              <tr><td></td><th scope="col">You</th><th scope="col">Our server</th><th scope="col">Everyone</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Your rule while it waits</th><td data-who="You" class="seen">Yes</td><td data-who="Our server" class="seen">The engine only</td><td data-who="Everyone">No</td></tr>
+              <tr><th scope="row">What your wallet holds</th><td data-who="You" class="seen">Yes</td><td data-who="Our server" class="seen">Yes</td><td data-who="Everyone" class="seen">Yes</td></tr>
+              <tr><th scope="row">A trade that ran</th><td data-who="You" class="seen">Yes</td><td data-who="Our server" class="seen">Yes</td><td data-who="Everyone" class="seen">Yes, with your signed minimum</td></tr>
+              <tr><th scope="row">The rule afterwards</th><td data-who="You" class="seen">If you keep it</td><td data-who="Our server">No, erased</td><td data-who="Everyone">No</td></tr>
+            </tbody>
+        </table>
+      </section>
+      <section class="facts">
+        <h2>What it costs</h2>
+        <dl>
+          <div><dt>1 credit a day</dt><dd>For every day the agent stands watch, up to 30 days per mission. 10 credits a day if the AI decides.</dd></div>
+          <div><dt>Up to 0.5%</dt><dd>Of a trade that runs, taken from the trade itself.</dd></div>
+          <div><dt>Network cost</dt><dd>Taken from the trade too. The minimum you sign is what reaches you after every cost.</dd></div>
+        </dl>
+      </section>
+      <section class="limits">
+        <h2>What it can’t hide</h2>
+        <div>
+          <ul>
+            <li>Your wallet’s balance and every finished trade are public. A <a href="/wallet/">fresh wallet</a> keeps them away from your name.</li>
+            <li>Until the engine runs in an enclave anyone can verify, whoever operates the server could technically read a waiting rule.</li>
+            <li>In a thin pool, someone can still push the price to your limit. Never sign a minimum you’d hate to get.</li>
+            <li>Smart contract wallets can’t use the agent.</li>
+          </ul>
+          <p><a href="/docs/#agent">Read the details in the docs</a></p>
+        </div>
+      </section>
+      <p class="next">Big order? <a href="/blind-table/">Take it to the blind table</a></p>
+    </main>
+
+    <!-- include footer -->
+  </body>
+</html>

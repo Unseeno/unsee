@@ -1,0 +1,34 @@
+{
+  "name": "unseeno-backend",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 \"test/*.test.ts\"",
+    "test:live": "node --env-file-if-exists=.env --test \"test/live/*.test.ts\"",
+    "stack": "node --env-file-if-exists=.env scripts/local-stack.ts",
+    "typecheck": "tsc --noEmit",
+    "api": "node --env-file=.env src/api-main.ts",
+    "engine": "node --env-file=.env src/engine-main.ts",
+    "market": "node --env-file-if-exists=.env src/market-main.ts"
+  },
+  "dependencies": {
+    "@cloudflare/blindrsa-ts": "0.4.6",
+    "@hono/node-server": "2.2.0",
+    "@nearai/inference-sdk": "0.6.0",
+    "hono": "5.0.5",
+    "viem": "2.58.15",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@uniswap/v4-core": "1.0.2",
+    "typescript": "^5.9.0"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
+  }
+}
