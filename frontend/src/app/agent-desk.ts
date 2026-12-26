@@ -59,7 +59,7 @@ export async function updatePrice(target: Target): Promise<Target> {
 }
 
 /** A mission that is signed and encrypted. Sending it twice is harmless, because both copies hold the same order. */
-interface ReadyMission {
+export interface ReadyMission {
   sealedRule: Hex
   days: number
   mission: Omit<Mission, 'id'>

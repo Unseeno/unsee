@@ -7,7 +7,7 @@ const GRAIN = parseEther('0.000001')
 /** How far a share may be from an equal one, in both directions. */
 const VARIATION = 0.4
 const PRECISION = 1_000_000
-/** Parts of one order trade up to this far apart. */
+/** Parts of one order leave up to this far apart. */
 export const SPREAD_MINUTES = 15
 const MINUTES_PER_DAY = 1_440
 
@@ -34,10 +34,18 @@ export function leastShare(total: bigint, count: number): bigint {
   return (total * BigInt(Math.floor(share * PRECISION))) / BigInt(PRECISION) - GRAIN
 }
 
-/** Lets a part wait at the blind table for a while of its own. Trades in the same second would show that they belong together. */
+/** Seconds between the moment a part has its money and its first transaction. Wallets that act one after another would show that they belong together. */
+export function pauseBefore(count: number, random = Math.random): number {
+  return count > 1 ? Math.floor(random() * SPREAD_MINUTES * 60) : 0
+}
+
+/** Parts that wait for the same price would all trade when it comes, so each one stays at the blind table for a while of its own. */
 export function spreadOut(draft: MissionDraft, random = Math.random): MissionDraft {
+  const { kind } = draft.trigger
+  if (kind !== 'falls' && kind !== 'rises') return draft
   const wait = 1 + Math.floor(random() * SPREAD_MINUTES)
-  return { ...draft, tableMinutes: Math.min(draft.tableMinutes + wait, MINUTES_PER_DAY) }
+  const longest = MINUTES_PER_DAY - SPREAD_MINUTES
+  return { ...draft, tableMinutes: Math.min(draft.tableMinutes, longest) + wait }
 }
 
 /** How much ETH a wallet still has to get before it can spend `total`. */

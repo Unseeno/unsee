@@ -6,6 +6,7 @@ import type { SealKeys } from '../../../backend/src/crypto/sealed-box.ts'
 import type { Quote } from '../../../backend/src/credits/quote.ts'
 import type { BlindedCredit, CreditToken } from '../../../backend/src/credits/types.ts'
 import { fromText, persisted, toText, type Persisted } from './persisted.ts'
+import type { ReadyMission } from './agent-desk.ts'
 import type { MissionDraft } from './order.ts'
 import type { Token } from './tokens.ts'
 
@@ -66,7 +67,14 @@ export interface WaitingBuy {
   wallet: Address
   coin: Token
   draft: MissionDraft
-  sentence: string
+  /** Wei per whole token when it was written. */
+  price: bigint
+  /** Seconds it lets pass once its money is there. */
+  pause: number
+  /** Unix time in milliseconds. Set when the money has arrived. */
+  leavesAt?: number
+  /** Signed, and maybe delivered already. Sending the same order again can never buy twice, but signing another one could. */
+  ready?: ReadyMission
 }
 
 /** Everything this browser holds that nobody can restore. */

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { parseEther } from 'viem'
 import type { MissionDraft } from '../src/app/order.ts'
 import { GAS_RESERVE } from '../src/app/commitments.ts'
-import { amountFrom, leastShare, splitAmount, spreadOut, stillToSend } from '../src/app/new-wallets.ts'
+import { amountFrom, leastShare, pauseBefore, splitAmount, spreadOut, stillToSend } from '../src/app/new-wallets.ts'
 
 const DRAFT: MissionDraft = { side: 'buy', amount: 100n, trigger: { kind: 'now' }, tolerancePercent: 10, runs: 1, everyHours: 24, tableMinutes: 0, days: 7 }
 const TOTAL = parseEther('0.01')
@@ -54,16 +54,28 @@ test('a part can shrink to what arrived, for every run it makes', () => {
   assert.equal(amountFrom(DRAFT, { wrapped: 0n, ether: GAS_RESERVE - 1n }), 0n)
 })
 
-test('split parts wait for different times before they trade', () => {
+test('parts that wait for the same price trade at different times', () => {
+  const priced: MissionDraft = { ...DRAFT, trigger: { kind: 'falls', price: 5n } }
   const rolls = [0, 0.5]
-  const random = () => rolls.shift()!
-  const first = spreadOut(DRAFT, random)
-  const second = spreadOut(DRAFT, random)
+  const [first, second] = [spreadOut(priced, () => rolls[0]!), spreadOut(priced, () => rolls[1]!)]
   assert.ok(first.tableMinutes >= 1)
   assert.ok(second.tableMinutes > first.tableMinutes)
-  assert.ok(Number.isInteger(second.tableMinutes))
 })
 
-test('the wait never exceeds the day that the engine allows', () => {
-  assert.equal(spreadOut({ ...DRAFT, tableMinutes: 1_440 }, () => 0.99).tableMinutes, 1_440)
+test('parts still differ when the wait is already as long as the engine allows', () => {
+  const longest: MissionDraft = { ...DRAFT, trigger: { kind: 'rises', price: 5n }, tableMinutes: 1_440 }
+  const waits = [0, 0.5, 0.99].map((roll) => spreadOut(longest, () => roll).tableMinutes)
+  assert.equal(new Set(waits).size, 3)
+  assert.ok(waits.every((wait) => wait <= 1_440))
+})
+
+test('only a price brings parts together, so nothing else waits at the table', () => {
+  assert.equal(spreadOut(DRAFT).tableMinutes, 0)
+  assert.equal(spreadOut({ ...DRAFT, trigger: { kind: 'repeats' } }).tableMinutes, 0)
+})
+
+test('every part of a split leaves after a pause of its own, and a single buy at once', () => {
+  assert.equal(pauseBefore(1), 0)
+  assert.notEqual(pauseBefore(3, () => 0.2), pauseBefore(3, () => 0.7))
+  assert.ok(pauseBefore(3, () => 0.999) <= 15 * 60)
 })

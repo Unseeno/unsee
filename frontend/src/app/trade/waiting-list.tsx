@@ -1,11 +1,12 @@
-import type { WaitingBuy } from '../belongings.ts'
-import { waitingBuys } from '../belongings.ts'
+import { waitingBuys, type WaitingBuy } from '../belongings.ts'
 import { exactAmount } from '../chain.ts'
 import { stillToSend } from '../new-wallets.ts'
 import { totalOf } from '../order.ts'
 import { CopyButton, Problem, useAction } from '../parts.tsx'
 import { ETH } from '../tokens.ts'
-import { canStartWithLess, dropBuy, failures, leaving, received, sendBuy, startWithLess } from '../waiting-buys.ts'
+import { plural } from '../units.ts'
+import { dropBuy, failures, isWorthBuying, leaving, received, sendBuy, settleForLess } from '../waiting-buys.ts'
+import { describeMission } from './mission-text.ts'
 
 /** Buys whose new wallets are still empty. */
 export function WaitingList() {
@@ -27,7 +28,7 @@ export function WaitingList() {
 }
 
 function WaitingCard({ buy }: { buy: WaitingBuy }) {
-  const { wallet, draft, sentence } = buy
+  const { wallet, coin, draft, price } = buy
   const { isBusy, problem, run } = useAction()
   const held = received.value[wallet]
   const missing = stillToSend(totalOf(draft), held ?? { wrapped: 0n, ether: 0n })
@@ -36,7 +37,7 @@ function WaitingCard({ buy }: { buy: WaitingBuy }) {
   const isLeaving = leaving.value === wallet
   return (
     <li class="mission">
-      <p class="order">{sentence}</p>
+      <p class="order">{describeMission(draft, coin, price)}</p>
       {missing > 0n ? (
         <>
           <p>
@@ -48,26 +49,33 @@ function WaitingCard({ buy }: { buy: WaitingBuy }) {
           </div>
         </>
       ) : (
-        <p role="status">{isLeaving ? 'The money is here. Signing and sending it…' : 'The money is here.'}</p>
+        <p role="status">The money is here. {isLeaving ? 'Signing and sending it…' : departure(buy)}</p>
       )}
       <Problem>{failure ?? problem.value}</Problem>
       {!isLeaving && (
         <div class="choices">
-          {failure && missing === 0n && (
-            <button class="quiet" type="button" onClick={() => void sendBuy(buy)}>
-              Try again
+          {missing === 0n && (
+            <button class="quiet" type="button" onClick={() => void sendBuy(wallet)}>
+              {failure ? 'Try again' : 'Send it now'}
             </button>
           )}
-          {missing > 0n && canStartWithLess(buy) && (
-            <button class="quiet" type="button" disabled={isBusy.value} onClick={() => run(() => startWithLess(buy))}>
+          {missing > 0n && isWorthBuying(buy) && (
+            <button class="quiet" type="button" disabled={isBusy.value} onClick={() => run(() => settleForLess(buy))}>
               Buy with what is here
             </button>
           )}
-          <button class="quiet" type="button" onClick={() => dropBuy(wallet)}>
+          <button class="quiet" type="button" disabled={isBusy.value} onClick={() => run(() => dropBuy(buy))}>
             Don’t buy
           </button>
         </div>
       )}
     </li>
   )
+}
+
+/** The parts of an order leave at different times, so nobody can tell that they belong together. */
+function departure({ leavesAt }: WaitingBuy): string {
+  if (leavesAt === undefined) return ''
+  const minutes = Math.ceil((leavesAt - Date.now()) / 60_000)
+  return minutes > 0 ? `It leaves in ${plural(minutes, 'minute')}, so your parts don’t trade together.` : 'It leaves any moment.'
 }
