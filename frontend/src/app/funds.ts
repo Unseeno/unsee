@@ -1,9 +1,9 @@
 import { computed, signal } from '@preact/signals'
-import { encodeFunctionData, erc20Abi, isAddressEqual, parseEther, type Address, type Hex } from 'viem'
+import { encodeFunctionData, erc20Abi, isAddressEqual, type Address, type Hex } from 'viem'
 import { wethAbi } from '../../../backend/src/chain/abis.ts'
 import { familiarTokens, missions } from './belongings.ts'
 import { readBalance } from './chain.ts'
-import { committed, toWrap } from './commitments.ts'
+import { GAS_RESERVE, committed, toWrap } from './commitments.ts'
 import { openServer } from './config.ts'
 import { reports } from './mission-reports.ts'
 import { allowSeaport, readAllowance } from './seaport.ts'
@@ -14,9 +14,6 @@ export interface Holding {
   token: Token
   amount: bigint
 }
-
-/** Stays behind as ETH, to pay for transactions. */
-export const GAS_RESERVE = parseEther('0.00005')
 
 const latest = signal<{ owner: Address; list: Holding[] } | undefined>(undefined)
 /** What the current account has. Undefined until the first look. */
@@ -63,17 +60,17 @@ export async function makeSpendable(token: Token, amount: bigint, account: Addre
     const missing = toWrap(amount, { wrapped, ether: wrappable(ether), committed: reservedOf(WETH, account) })
     if (missing > 0n) {
       step('Turning ETH into WETH')
-      await wrap(missing)
+      await wrap(missing, account)
     }
   }
   if ((await readAllowance(token.address, account)) < amount) {
     step(`Letting Seaport move ${token.symbol}`)
-    await allowSeaport(token.address)
+    await allowSeaport(token.address, account)
   }
 }
 
-async function wrap(amount: bigint): Promise<void> {
-  await send({ target: WETH.address, value: amount, data: encodeFunctionData({ abi: wethAbi, functionName: 'deposit' }) })
+async function wrap(amount: bigint, from: Address): Promise<void> {
+  await send({ target: WETH.address, value: amount, data: encodeFunctionData({ abi: wethAbi, functionName: 'deposit' }) }, { from })
 }
 
 export async function unwrap(amount: bigint): Promise<void> {

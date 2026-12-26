@@ -20,6 +20,8 @@ export interface Draft {
   /** When a buy sells again, in percent above and below its price. Zero means never. */
   targetPercent: number
   floorPercent: number
+  /** How many wallets made for this buy share it. Zero means the current one pays. */
+  newWallets: number
 }
 
 /** What the ticket says. It never leaves this tab before it is signed and encrypted. */
@@ -36,6 +38,7 @@ export const draft = signal<Draft>({
   days: 7,
   targetPercent: 0,
   floorPercent: 0,
+  newWallets: 0,
 })
 
 /** Wei per whole token, read from the pool. */

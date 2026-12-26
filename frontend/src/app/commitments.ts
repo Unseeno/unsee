@@ -1,7 +1,10 @@
-import { isAddressEqual, type Address } from 'viem'
+import { isAddressEqual, parseEther, type Address } from 'viem'
 import type { MissionReport } from './mission-reports.ts'
 import type { Mission } from './belongings.ts'
 import type { Token } from './tokens.ts'
+
+/** Stays behind as ETH, to pay for transactions. */
+export const GAS_RESERVE = parseEther('0.00005')
 
 /** What waiting missions may still take out of the wallet. Their money stays there until they trade. */
 export function committed(token: Token, account: Address, missions: Mission[], reports: Record<string, MissionReport>): bigint {

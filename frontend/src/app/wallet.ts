@@ -56,11 +56,18 @@ function loadKit(): Promise<WalletKit> {
 
 /** Makes a wallet that nobody has seen before, and uses it from now on. */
 export function makeFreshWallet(): void {
-  const key = generatePrivateKey()
-  const { address } = privateKeyToAccount(key)
-  freshWallets.update((current) => [...current, { address, key }])
+  switchTo(addFreshWallets(1)[0]!)
+}
+
+/** Makes wallets that nobody has seen before, without using them yet. */
+export function addFreshWallets(count: number): Address[] {
+  const made = Array.from({ length: count }, () => {
+    const key = generatePrivateKey()
+    return { address: privateKeyToAccount(key).address, key }
+  })
+  freshWallets.update((current) => [...current, ...made])
   needsBackup.update(() => true)
-  switchTo(address)
+  return made.map(({ address }) => address)
 }
 
 /** Acts as a fresh wallet, or as the connected one without an address. */
@@ -71,9 +78,16 @@ export function switchTo(address?: Address): void {
 /** Goes up with every transaction that reached the chain, so that views know when to look again. */
 export const sentCount = signal(0)
 
-/** Sends a transaction and waits until it is on the chain. `onSent` hears of it before that. */
-export async function send({ target: to, value, data }: Call, onSent?: (hash: Hex) => void): Promise<TransactionReceipt> {
-  const { client, address } = await openWallet()
+interface SendOptions {
+  /** The current account, unless a fresh wallet does something on its own. */
+  from?: Address
+  /** Hears of the transaction before it is on the chain. */
+  onSent?: (hash: Hex) => void
+}
+
+/** Sends a transaction and waits until it is on the chain. */
+export async function send({ target: to, value, data }: Call, { from, onSent }: SendOptions = {}): Promise<TransactionReceipt> {
+  const { client, address } = await openWallet(from)
   // A simulation names the reason when a call would fail. The wallet would only show a warning.
   await chain.call({ account: address, to, value, data })
   // Money must not move before the keys to it would survive a crash.
@@ -95,8 +109,8 @@ export async function refuseContractWallet(address: Address): Promise<void> {
   if (code && !code.startsWith(DELEGATION_PREFIX)) throw new Error('This needs a wallet with its own key. Smart contract wallets don’t work here yet.')
 }
 
-export async function sign(typedData: { domain: object; types: object; primaryType: string; message: object }): Promise<Hex> {
-  const { client } = await openWallet()
+export async function sign(typedData: { domain: object; types: object; primaryType: string; message: object }, signer?: Address): Promise<Hex> {
+  const { client } = await openWallet(signer)
   return client.signTypedData({ ...(typedData as TypedDataDefinition), account: client.account })
 }
 
@@ -110,12 +124,14 @@ export function explain(error: unknown): string {
   return shortMessage ?? message?.replace(/^\d{3} /, '') ?? 'Something went wrong.'
 }
 
-async function openWallet() {
-  if (freshWallet.value) {
-    const client = createWalletClient({ account: privateKeyToAccount(freshWallet.value.key), chain: ink, transport: http(RPC_URL) })
+async function openWallet(owner = account.value) {
+  const fresh = freshWallets.value.find(({ address }) => address === owner)
+  if (fresh) {
+    const client = createWalletClient({ account: privateKeyToAccount(fresh.key), chain: ink, transport: http(RPC_URL) })
     return { client, address: client.account.address }
   }
   if (!connected.value) throw new Error('Connect a wallet first.')
+  if (owner !== connected.value) throw new Error(`Only this wallet can do that: ${owner}`)
   const { walletOnInk } = await loadKit()
   const client = await walletOnInk()
   return { client, address: client.account.address }

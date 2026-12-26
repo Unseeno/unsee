@@ -6,6 +6,7 @@ import type { SealKeys } from '../../../backend/src/crypto/sealed-box.ts'
 import type { Quote } from '../../../backend/src/credits/quote.ts'
 import type { BlindedCredit, CreditToken } from '../../../backend/src/credits/types.ts'
 import { fromText, persisted, toText, type Persisted } from './persisted.ts'
+import type { MissionDraft } from './order.ts'
 import type { Token } from './tokens.ts'
 
 /** Credits that are paid for or claimed, but not signed yet. */
@@ -60,6 +61,14 @@ export interface FreshWallet {
   key: Hex
 }
 
+/** A buy that trades from a wallet made for it alone, and goes out as soon as the money for it is there. */
+export interface WaitingBuy {
+  wallet: Address
+  coin: Token
+  draft: MissionDraft
+  sentence: string
+}
+
 /** Everything this browser holds that nobody can restore. */
 export const credits = persisted<CreditToken[]>('credits', [])
 export const orders = persisted<Order[]>('orders', [])
@@ -69,6 +78,8 @@ export const deals = persisted<Deal[]>('deals', [])
 /** The keys that sign your messages in other people's deals, by deal. */
 export const voices = persisted<Record<string, Hex>>('voices', {})
 export const freshWallets = persisted<FreshWallet[]>('wallets', [])
+/** No backup has them. Restored next to a wallet with money in it, one could buy a second time. */
+export const waitingBuys = persisted<WaitingBuy[]>('waiting-buys', [])
 /** Tokens whose balance is worth a look. */
 export const familiarTokens = persisted<Token[]>('tokens', [])
 

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'preact/hooks'
 import { dissolve } from '../../demos/dissolve.ts'
 import type { DiaryEntry } from '../../../../backend/src/agent/thinker.ts'
 import { cancelOnChain, diaries, forgetMission, refreshDiary, refreshMissions, stopMission } from '../agent-desk.ts'
-import { missions, type Mission } from '../belongings.ts'
+import { freshWallets, missions, type Mission } from '../belongings.ts'
 import { stillNeeds } from '../commitments.ts'
 import { balanceOf, holdings } from '../funds.ts'
 import { meltMascot, prefersStillness } from '../mascot.ts'
@@ -11,7 +11,7 @@ import { reports, type MissionReport } from '../mission-reports.ts'
 import { Problem, useAction, useRefresh } from '../parts.tsx'
 import { ask } from '../sheet.ts'
 import { describeAmount } from '../units.ts'
-import { account } from '../wallet.ts'
+import { account, switchTo } from '../wallet.ts'
 import { reportText } from './mission-text.ts'
 
 export function Missions() {
@@ -40,6 +40,7 @@ function MissionCard({ mission, report }: { mission: Mission; report: MissionRep
   const words = useSignal('')
   const { isBusy, problem, run } = useAction()
   const isWorking = isActive(report)
+  const isElsewhere = account.value !== mission.account && freshWallets.value.some(({ address }) => address === mission.account)
   const isOwn = holdings.value && account.value === mission.account
   const missing = isOwn ? stillNeeds(mission, mission.spends, report) - balanceOf(mission.spends) : 0n
 
@@ -64,6 +65,11 @@ function MissionCard({ mission, report }: { mission: Mission; report: MissionRep
       {mission.diaryKeys && <Diary mission={mission} isWorking={isWorking} />}
       <Problem>{problem.value}</Problem>
       <div class="choices">
+        {isElsewhere && (
+          <button class="quiet" type="button" onClick={() => switchTo(mission.account)}>
+            Open its wallet
+          </button>
+        )}
         {!report || isWorking ? (
           <button class="quiet" type="button" disabled={isBusy.value} onClick={() => run(() => stopMission(mission).then(() => void refreshMissions().catch(() => {})))}>
             Stop and erase it

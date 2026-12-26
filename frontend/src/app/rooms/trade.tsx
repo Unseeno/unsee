@@ -11,6 +11,7 @@ import { Holdings } from '../trade/holdings.tsx'
 import { Missions } from '../trade/missions.tsx'
 import { Tape } from '../trade/tape.tsx'
 import { Ticket } from '../trade/ticket.tsx'
+import { WaitingList } from '../trade/waiting-list.tsx'
 
 const SECONDS_BETWEEN_COINS = 10
 const SECONDS_BETWEEN_TRADES = 3
@@ -50,6 +51,7 @@ export function TradeRoom({ coin }: { coin: Address | undefined }) {
       <Ticket />
       <div class="below">
         <div class="mine">
+          <WaitingList />
           <Missions />
           {typeof server.value === 'object' && <Holdings />}
         </div>

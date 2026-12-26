@@ -38,9 +38,11 @@ export async function payFor(order: Order & { quote: Quote }, account: Address):
   needsBackup.update(() => true)
   let isSent = false
   try {
-    const { transactionHash } = await send(paymentCall(order.quote), (hash) => {
-      isSent = true
-      notePayment(order, hash)
+    const { transactionHash } = await send(paymentCall(order.quote), {
+      onSent: (hash) => {
+        isSent = true
+        notePayment(order, hash)
+      },
     })
     // A wallet that speeds up a payment gives it another hash.
     notePayment(order, transactionHash)

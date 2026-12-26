@@ -10,18 +10,21 @@ import { openServer, server } from '../config.ts'
 import { sessionCredits } from '../credits-desk.ts'
 import { balanceOf, deskFunds, holdings, refreshDeskFunds, refreshHoldings, reservedOf, spendable, wrapFor } from '../funds.ts'
 import { SMALL_TRADE, deskLimit, isTiny, totalOf, type Condition, type MissionDraft } from '../order.ts'
+import { SPREAD_MINUTES, leastShare } from '../new-wallets.ts'
 import { MissingCredits, Problem, useAction, useRefresh } from '../parts.tsx'
 import { readAllowance } from '../seaport.ts'
 import { ask } from '../sheet.ts'
 import { ETH, WETH, type Token } from '../tokens.ts'
 import { describeAmount, formatCap, formatChange, formatCredits, formatEthPrice, parseAmount, toEth, toWei } from '../units.ts'
 import { ConnectButton } from '../wallet-button.tsx'
+import { waitInNewWallets } from '../waiting-buys.ts'
 import { account, explain } from '../wallet.ts'
 import { canSellAgain, change, changeWhen, conditionOf, currentPrice, distanceOf, draft, missionOf, pickDistance, pickPrice, startOver, waitsAt, type Draft, type When } from './draft.ts'
 import { Choice, PercentPick, Pick } from './fields.tsx'
 import { capAt, openAddress, openCoin } from './market.ts'
 import { describeMission, exitNote } from './mission-text.ts'
 
+const NEW_WALLETS = [0, 1, 2, 3, 5] as const
 const BUY_AMOUNTS = ['0.01', '0.05', '0.1', '0.5']
 const SELL_SHARES = [25, 50, 100]
 const DISTANCES = { buy: [-10, -20, -30, -50], sell: [20, 50, 100, 300] }
@@ -52,7 +55,7 @@ export function Ticket() {
   const isOpen = typeof server.value === 'object'
   const { target, failure, inspectAgain } = useInspection(isOpen ? address : undefined)
   const { isBusy, problem, run } = useAction()
-  const { side, amount, when, brief, parts, tolerancePercent, runs, everyHours, tableMinutes, days, targetPercent, floorPercent } = draft.value
+  const { side, amount, when, brief, parts, tolerancePercent, runs, everyHours, tableMinutes, days, targetPercent, floorPercent, newWallets } = draft.value
 
   const owner = account.value
   const coin = openCoin.value
@@ -65,7 +68,8 @@ export function Ticket() {
   const amountIn = parseAmount(amount, decimals)
   const condition = conditionOf(draft.value)
   const mission = condition && amountIn && price ? missionOf(draft.value, condition, amountIn, price) : undefined
-  const obstacle = obstacleOf(mission, target.value)
+  const wallets = side === 'buy' ? newWallets : 0
+  const obstacle = obstacleOf(mission, target.value, wallets)
   useRefresh(async () => owner && refreshHoldings(owner, token), SECONDS_BETWEEN_BALANCES, [owner, token?.address])
   useRefresh(async () => isOpen && refreshDeskFunds(), SECONDS_BETWEEN_BALANCES, [isOpen])
 
@@ -74,7 +78,7 @@ export function Ticket() {
       class="ticket mine"
       onSubmit={(event) => {
         event.preventDefault()
-        if (!obstacle) void run(() => propose(target.value!, draft.value, condition!, amountIn!))
+        if (!obstacle) void run(() => (wallets ? proposeFromNewWallets(target.value!, mission!, wallets) : propose(target.value!, draft.value, condition!, amountIn!)))
       }}
     >
       <h2>Only you see this</h2>
@@ -112,6 +116,17 @@ export function Ticket() {
               </button>
             ))}
       </div>
+      {side === 'buy' && (
+        <p class="terms">
+          <select aria-label="Wallet" value={newWallets} onChange={({ currentTarget }) => change({ newWallets: Number(currentTarget.value) })}>
+            {NEW_WALLETS.map((count) => (
+              <option key={count} value={count}>
+                {walletChoice(count)}
+              </option>
+            ))}
+          </select>
+        </p>
+      )}
       <Choice label="When" value={when} options={WHENS} onChange={changeWhen} />
       {when === 'judged' && (
         <>
@@ -163,7 +178,7 @@ export function Ticket() {
           </select>
         )}
       </p>
-      {isOpen && <Verdict target={target.value} symbol={symbol} draft={mission} isChecking={!target.value && !failure.value} />}
+      {isOpen && <Verdict target={target.value} symbol={symbol} draft={mission && wallets ? { ...mission, amount: leastShare(mission.amount, wallets) } : mission} isChecking={!target.value && !failure.value} />}
       <Problem>{failure.value ?? problem.value}</Problem>
       {failure.value ? (
         <button class="button" type="button" onClick={inspectAgain}>
@@ -172,7 +187,7 @@ export function Ticket() {
       ) : (
         (obstacle ?? (
           <button class="button" type="submit" disabled={isBusy.value}>
-            Send the agent for {formatCredits(costOf(mission!)!)}
+            {wallets ? (wallets === 1 ? 'Make the wallet' : `Make ${wallets} wallets`) : `Send the agent for ${formatCredits(costOf(mission!)!)}`}
           </button>
         ))
       )}
@@ -295,7 +310,7 @@ function Verdict({ target, symbol, draft, isChecking }: { target: Target | undef
 }
 
 /** What still keeps the visitor from sending this mission, in place of the button. */
-function obstacleOf(mission: MissionDraft | undefined, target: Target | undefined): ComponentChildren {
+function obstacleOf(mission: MissionDraft | undefined, target: Target | undefined, newWallets: number): ComponentChildren {
   if (typeof server.value !== 'object') {
     return (
       <p class="needs">
@@ -304,7 +319,7 @@ function obstacleOf(mission: MissionDraft | undefined, target: Target | undefine
       </p>
     )
   }
-  if (!account.value) {
+  if (!account.value && !newWallets) {
     return (
       <>
         <ConnectButton />
@@ -314,7 +329,7 @@ function obstacleOf(mission: MissionDraft | undefined, target: Target | undefine
       </>
     )
   }
-  if (!mission || !target || isTrap(target.check) || !holdings.value) {
+  if (!mission || !target || isTrap(target.check) || !(holdings.value || newWallets)) {
     return (
       <button class="button" type="submit" disabled>
         Send the agent
@@ -324,12 +339,13 @@ function obstacleOf(mission: MissionDraft | undefined, target: Target | undefine
   if (mission.trigger.kind === 'judged' && !openCoin.value) {
     return <p class="needs">The AI has no chart of this coin to look at. The other kinds of missions work.</p>
   }
-  const cost = costOf(mission)
-  if (cost === undefined) return <p class="needs">The AI is off right now. The other kinds of missions work.</p>
+  const costOfOne = costOf(mission)
+  if (costOfOne === undefined) return <p class="needs">The AI is off right now. The other kinds of missions work.</p>
+  const cost = costOfOne * Math.max(newWallets, 1)
   if ((sessionCredits.value ?? 0) < cost) return <MissingCredits cost={cost}>This takes {formatCredits(cost)}.</MissingCredits>
   const spends = mission.side === 'buy' ? WETH : target.token
   const missing = totalOf(mission) - spendable(spends)
-  if (missing > 0n) {
+  if (missing > 0n && !newWallets) {
     return (
       <p class="needs">
         You are {describeAmount(missing, mission.side === 'buy' ? ETH : spends)} short. <a href="#wallet">See your wallet</a>
@@ -403,6 +419,40 @@ async function propose(inspected: Target, ticket: Draft, condition: Condition, a
       await sendMission(ready)
     },
   })
+}
+
+/** Nothing is signed yet. Each part is, once the money for it arrives. */
+async function proposeFromNewWallets(inspected: Target, mission: MissionDraft, count: number): Promise<void> {
+  const { token, price } = await updatePrice(inspected)
+  const isSplit = count > 1
+  ask({
+    title: `${describeMission(mission, token, price)}, from ${isSplit ? `${count} new wallets` : 'a new wallet'}`,
+    hidden: [
+      `That ${isSplit ? 'these wallets are' : 'this wallet is'} yours, as long as only an exchange ever sends money there.`,
+      ...(isSplit ? ['How much you spend in total. The parts differ in size and trade at different times.'] : []),
+      'What you wait for. The rule goes to our engine encrypted.',
+    ],
+    visible: [
+      'The exchange knows its withdrawals were yours.',
+      `After ${isSplit ? 'each trade: a wallet' : 'the trade: a wallet'} without a past swapped its ETH for ${token.symbol}, with the amount.`,
+      ...(isSplit ? ['Our server can tell that the parts belong together. The chain doesn’t say so, but someone can still guess it from the coin and the timing.'] : []),
+    ],
+    note: [
+      mission.trigger.kind === 'now' && 'It buys at the price of the moment when the money arrives.',
+      isSplit && `Once sent, a part waits for up to ${SPREAD_MINUTES} minutes, each one differently.`,
+      `Each wallet costs ${formatCredits(costOf(mission)!)} once it sends its buy, and we take ${openServer().protocolFeeBps / 100}% of each trade and the network cost.`,
+      `The ${token.symbol} stays in the new ${isSplit ? 'wallets. Sell it from there, and don’t gather it in one place.' : 'wallet. Sell it from there.'}`,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    action: isSplit ? 'Make the wallets' : 'Make the wallet',
+    run: () => waitInNewWallets(mission, count, token, price),
+  })
+}
+
+function walletChoice(count: number): string {
+  if (count === 0) return 'Pay from the wallet you use now'
+  return count === 1 ? 'Pay from a new wallet, just for this' : `Split it over ${count} new wallets`
 }
 
 /** Undefined while the server cannot run such an agent. */
