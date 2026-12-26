@@ -5,7 +5,7 @@ import { familiarTokens } from './belongings.ts'
 import { readBalance } from './chain.ts'
 import { openServer } from './config.ts'
 import { allowSeaport, readAllowance } from './seaport.ts'
-import { ETH, WETH, type Token } from './tokens.ts'
+import { ETH, WETH, eachOnce, type Token } from './tokens.ts'
 import { account as current, send } from './wallet.ts'
 
 export interface Holding {
@@ -22,8 +22,7 @@ export const holdings = computed(() => (latest.value?.owner === current.value ? 
 
 /** Looks up ETH, WETH, every token seen before and the one that is open. */
 export async function refreshHoldings(account: Address, open?: Token): Promise<void> {
-  const known = [ETH, WETH, ...familiarTokens.value]
-  const tokens = open && !known.some(({ address }) => isAddressEqual(address, open.address)) ? [...known, open] : known
+  const tokens = eachOnce([ETH, WETH, ...familiarTokens.value, ...(open ? [open] : [])])
   const amounts = await Promise.all(tokens.map(({ address }) => readBalance(address, account)))
   latest.value = { owner: account, list: tokens.map((token, index) => ({ token, amount: amounts[index]! })) }
 }
@@ -75,5 +74,5 @@ export async function transfer(token: Token, amount: bigint, to: Address): Promi
 }
 
 export function remember(token: Token): void {
-  familiarTokens.update((known) => (known.some(({ address }) => isAddressEqual(address, token.address)) ? known : [...known, token]))
+  familiarTokens.update((known) => eachOnce([...known, token]))
 }

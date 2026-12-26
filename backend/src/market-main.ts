@@ -4,7 +4,7 @@ import { compress } from 'hono/compress'
 import { cors } from 'hono/cors'
 import { createPublicClient, http } from 'viem'
 import { ink } from 'viem/chains'
-import { POOL_MANAGER } from './chain/addresses.ts'
+import { POOL_MANAGER, UNSEE } from './chain/addresses.ts'
 import { PoolFinder } from './chain/pool-finder.ts'
 import { checkToken } from './chain/token-check.ts'
 import { loadMarketConfig } from './config.ts'
@@ -33,10 +33,10 @@ const client = createPublicClient({
   transport: http(config.MARKET_RPC_URL, { batch: { batchSize: 40 }, timeout: 20_000 }),
 })
 const directory = new CoinDirectory({
-  pages: geckoPages(config.PROJECT_TOKEN),
+  pages: geckoPages(UNSEE.address),
   readPage: readGeckoPage,
   pauseMs: 13_000,
-  projectToken: config.PROJECT_TOKEN,
+  project: UNSEE,
 })
 const history = new MarketIndex({
   client,

@@ -8,6 +8,9 @@ export const WETH: Address = '0x4200000000000000000000000000000000000006'
 /** The ERC-4337 team's Simple7702Account. The operator's wallet borrows its code to send several calls at once. */
 export const BATCH_ACCOUNT: Address = '0x4Cd241E8d1510e30b2076397afc7508Ae59C66c9'
 
+/** Our own coin. */
+export const UNSEE = { address: '0x9B25Ba0D6F1BF59e4B42c8a3253a074501CD1d88', name: 'Unseeno', symbol: 'UNSEE' } as const
+
 /** The deepest Uniswap v4 USD₮0/WETH pool on Ink. USD₮0 is currency0. */
 export const ETH_USD_POOL_ID: Hex = '0xbeb76cc0b8368dc0e4968de92ee0386f2135463f4ab0737edd7c88b9c58430c6'
 

@@ -15,6 +15,8 @@ const DAY = 86_400
 interface FakeTrade {
   block: number
   user?: Address
+  /** Who sent the transaction. The engine, unless somebody imitates it. */
+  sender?: Address
   gives: [Address, bigint]
   gets: [Address, bigint]
 }
@@ -22,6 +24,7 @@ interface FakeTrade {
 function chainWith(trades: FakeTrade[], head = 5_000_000) {
   const chain = { head, isDown: false, queries: [] as { from: number; to: number; zone: Address }[] }
   const client = {
+    getTransaction: async ({ hash }: { hash: Hex }) => ({ from: trades.find(({ block }) => hashOf(block) === hash)!.sender ?? OPERATOR }),
     getBlock: async () => ({ number: BigInt(chain.head), timestamp: BigInt(HEAD_TIME + chain.head - head) }),
     getLogs: async ({ args, fromBlock, toBlock }: { args: { zone: Address }; fromBlock: bigint; toBlock: bigint }) => {
       if (chain.isDown) throw new Error('RPC is down')
@@ -67,6 +70,12 @@ test('adds up what the engine settled, newest first and without wallets', async 
 
 test("leaves out our own wallets' trades", async () => {
   const index = indexOf(chainWith([{ block: 4_999_000, user: OURS, gives: [WETH, 1n], gets: [COIN, 1n] }]).client)
+  await index.sync()
+  assert.equal(index.view()!.trades, 0)
+})
+
+test('ignores orders that only name the engine but were settled by somebody else', async () => {
+  const index = indexOf(chainWith([{ block: 4_999_000, sender: ALICE, gives: [WETH, parseEther('900')], gets: [COIN, 1n] }]).client)
   await index.sync()
   assert.equal(index.view()!.trades, 0)
 })

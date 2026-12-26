@@ -9,7 +9,7 @@ import { exactAmount } from '../chain.ts'
 import { openServer, server } from '../config.ts'
 import { sessionCredits } from '../credits-desk.ts'
 import { balanceOf, deskFunds, holdings, refreshDeskFunds, refreshHoldings, spendable } from '../funds.ts'
-import { deskLimit, totalOf, type Condition, type MissionDraft } from '../order.ts'
+import { SMALL_TRADE, deskLimit, isTiny, totalOf, type Condition, type MissionDraft } from '../order.ts'
 import { MissingCredits, Problem, useAction, useRefresh } from '../parts.tsx'
 import { readAllowance } from '../seaport.ts'
 import { ask } from '../sheet.ts'
@@ -287,6 +287,9 @@ function Verdict({ target, symbol, draft, isChecking }: { target: Target | undef
       {draft && draft.tolerancePercent < leastTolerance && (
         <strong> Fees alone come to more than you accept. Allow at least {leastTolerance}%, or it never trades.</strong>
       )}
+      {draft && isTiny(draft, target.price, target.token.decimals) && (
+        <strong> Trades under {describeAmount(SMALL_TRADE, ETH)} wait until the network fee is small next to them, which can take long.</strong>
+      )}
     </p>
   )
 }
@@ -317,6 +320,9 @@ function obstacleOf(mission: MissionDraft | undefined, target: Target | undefine
         Send the agent
       </button>
     )
+  }
+  if (mission.trigger.kind === 'judged' && !openCoin.value) {
+    return <p class="needs">The AI has no chart of this coin to look at. The other kinds of missions work.</p>
   }
   const cost = costOf(mission)
   if (cost === undefined) return <p class="needs">The AI is off right now. The other kinds of missions work.</p>

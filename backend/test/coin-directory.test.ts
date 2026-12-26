@@ -184,19 +184,36 @@ test('our own coin is listed even when no ranking mentions it', async () => {
   assert.deepEqual(directory.coins.map(({ symbol }) => symbol), ['C1', 'C2'])
 })
 
-test('coins that borrow the name or the ticker of our own are left out', async () => {
-  const directory = new CoinDirectory({
-    pages: [0],
-    pauseMs: 0,
-    projectToken: token('A') as Address,
-    readPage: async () =>
-      pageOf(
-        { digit: '2', name: 'Something else', symbol: '$un\u200bSEE' },
-        { digit: '3', name: 'UNSEENO ', symbol: 'U' },
-        { digit: '4', name: 'Unseen', symbol: 'UNS' },
-        { digit: 'a', name: 'Unseeno', symbol: 'UNSEE' },
-      ),
-  })
+test('coins that borrow the name or the ticker of our own are left out, even while our own is missing', async () => {
+  const listed = async (...listings: Listing[]) => {
+    const directory = new CoinDirectory({
+      pages: [0],
+      pauseMs: 0,
+      project: { address: token('A') as Address, name: 'Unseeno', symbol: 'UNSEE' },
+      readPage: async () => pageOf(...listings, { digit: '1', name: 'Unseen', symbol: 'UNS' }),
+    })
+    await directory.refresh()
+    return directory.coins.map(({ address }) => address)
+  }
+  const copies = [
+    { digit: '2', name: 'Something else', symbol: '$un\u200bSEE' },
+    { digit: '3', name: 'UNSEENO ', symbol: 'U' },
+    { digit: '4', name: 'Ünsëenó', symbol: 'U' },
+    { digit: '5', name: 'Uns33n0', symbol: 'U' },
+  ]
+  assert.deepEqual(await listed(...copies), [token('1')])
+  assert.deepEqual(await listed(...copies, { digit: 'a', name: 'Unseeno', symbol: 'UNSEE' }), [token('a'), token('1')])
+})
+
+test('coins that dress up Latin names with letters from other alphabets are left out', async () => {
+  const directory = directoryOf(
+    pageOf(
+      { digit: '1', symbol: 'UNS\u0415\u0415' },
+      { digit: '2', symbol: '\ua4f4\ua4e0\ua4e2\ua4f0\ua4f0' },
+      { digit: '3', symbol: '狗DOGE' },
+      { digit: '4', symbol: 'КОТ' },
+    ),
+  )
   await directory.refresh()
-  assert.deepEqual(directory.coins.map(({ address }) => address), [token('4'), token('a')])
+  assert.deepEqual(directory.coins.map(({ address }) => address), [token('3'), token('4')])
 })

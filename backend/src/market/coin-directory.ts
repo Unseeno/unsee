@@ -68,6 +68,12 @@ const listPage = z.object({
 })
 export type ListPage = z.input<typeof listPage>
 
+interface Project {
+  address: Address
+  name: string
+  symbol: string
+}
+
 interface CoinDirectoryOptions {
   /** Pages to combine. The first ones win when the source allows no more requests. */
   pages: readonly (string | number)[]
@@ -75,7 +81,7 @@ interface CoinDirectoryOptions {
   /** Wait between two pages, because the free source allows few requests per minute. */
   pauseMs: number
   /** Other coins with the name or the ticker of this one are not listed. */
-  projectToken?: Address | undefined
+  project?: Project
 }
 
 /** The coins worth showing: everything that trades against ETH on Uniswap v4 with some money behind it. */
@@ -88,10 +94,7 @@ export class CoinDirectory {
   }
 
   get coins(): Coin[] {
-    const coins = [...this.#known.values()].map(({ coin }) => coin)
-    const { projectToken } = this.#options
-    const project = projectToken && coins.find(({ address }) => isAddressEqual(address, projectToken))
-    return project ? coins.filter((coin) => coin === project || !isCopy(coin, project)) : coins
+    return [...this.#known.values()].map(({ coin }) => coin)
   }
 
   /** Coins appear page by page, so the first ones don't wait for the last. */
@@ -102,6 +105,7 @@ export class CoinDirectory {
       if (position > 0) await pause(this.#options.pauseMs)
       try {
         for (const coin of coinsOn(listPage.parse(await this.#options.readPage(page)))) {
+          if (this.#isImpostor(coin)) continue
           const known = found.get(coin.address)
           if (known && known.liquidityUsd >= coin.liquidityUsd) continue
           found.set(coin.address, coin)
@@ -122,6 +126,16 @@ export class CoinDirectory {
     }
   }
 
+  #isImpostor(coin: Coin): boolean {
+    const { project } = this.#options
+    if (project && isAddressEqual(coin.address, project.address)) return false
+    const names = [coin.name, coin.symbol]
+    if (names.some(isDisguised)) return true
+    if (!project) return false
+    const [name, symbol] = [plain(project.name), plain(project.symbol)]
+    return names.map(plain).some((text) => text.includes(name) || text === symbol)
+  }
+
   #remember(coin: Coin): void {
     if (coin.liquidityUsd < LEAST_LIQUIDITY_USD) this.#known.delete(coin.address)
     else this.#known.set(coin.address, { coin, roundsMissing: 0 })
@@ -129,10 +143,14 @@ export class CoinDirectory {
 }
 
 /** Rankings leave a quiet coin out, so the project's own is asked for by its address, and first. */
-export function geckoPages(projectToken?: Address): string[] {
-  const rankings = ['trending_pools?page=1', 'pools?page=1', 'pools?page=2', 'pools?page=3', 'new_pools?page=1']
-  return projectToken ? [`tokens/${projectToken}/pools?page=1`, ...rankings] : rankings
-}
+export const geckoPages = (project: Address): string[] => [
+  `tokens/${project}/pools?page=1`,
+  'trending_pools?page=1',
+  'pools?page=1',
+  'pools?page=2',
+  'pools?page=3',
+  'new_pools?page=1',
+]
 
 export async function readGeckoPage(page: string | number): Promise<unknown> {
   const response = await fetch(`${POOLS_URL}/${page}&include=base_token,quote_token`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
@@ -169,12 +187,21 @@ function coinsOn({ data, included }: z.output<typeof listPage>): Coin[] {
   })
 }
 
-function isCopy(coin: Coin, original: Coin): boolean {
-  return plain(coin.name) === plain(original.name) || plain(coin.symbol) === plain(original.symbol)
+/** Some alphabets have letters that look just like Latin ones. Honest names don't mix those, and Cherokee and Lisu hardly serve any other purpose here. */
+function isDisguised(text: string): boolean {
+  const mixes = /\p{Script=Latin}/u.test(text) && /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u.test(text)
+  return mixes || /[\p{Script=Cherokee}\p{Script=Lisu}]/u.test(text)
 }
 
+const DIGITS_AS_LETTERS: Record<string, string> = { 0: 'o', 3: 'e', 5: 's' }
+
+/** What is left of a name for a hasty reader: no accents, signs, capitals or digits in place of letters. */
 function plain(text: string): string {
-  return text.normalize('NFKC').toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, '')
+  return text
+    .normalize('NFKD')
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}]/gu, '')
+    .replaceAll(/[035]/g, (digit) => DIGITS_AS_LETTERS[digit]!)
 }
 
 /** Anyone can name a token anything, including characters that turn text around or hide it. */

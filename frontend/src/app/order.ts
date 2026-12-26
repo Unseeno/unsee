@@ -1,4 +1,4 @@
-import { bytesToHex, type Address, type Hex } from 'viem'
+import { bytesToHex, parseEther, type Address, type Hex } from 'viem'
 import { MIN_JUDGMENT_INTERVAL, type AgentRule, type PriceTrigger, type Trigger } from '../../../backend/src/agent/rule.ts'
 import { FINE_UNITS, type AgentOrder } from '../../../backend/src/chain/agent-order.ts'
 import type { PoolKey } from '../../../backend/src/chain/pools.ts'
@@ -102,10 +102,20 @@ export function totalOf({ amount, trigger, runs }: MissionDraft): bigint {
 
 /** The ETH value the engine can trade for this mission, if the mission is bigger than that. The engine lends for every trade. */
 export function deskLimit(draft: MissionDraft, price: bigint, decimals: number, funds: bigint): bigint | undefined {
-  const { side, amount, trigger } = draft
-  const value = side === 'buy' ? amount : (amount * price) / 10n ** BigInt(decimals)
-  const limit = runsOften(trigger) ? funds : funds * MAX_PARTS
-  return value > limit ? limit : undefined
+  const limit = runsOften(draft.trigger) ? funds : funds * MAX_PARTS
+  return valueOf(draft, price, decimals) > limit ? limit : undefined
+}
+
+/** The engine puts a trade off while the network fee is more than a fiftieth of it. Bigger ones than this rarely wait. */
+export const SMALL_TRADE = parseEther('0.0001')
+
+export function isTiny(draft: MissionDraft, price: bigint, decimals: number): boolean {
+  return valueOf(draft, price, decimals) < SMALL_TRADE
+}
+
+/** What each run trades, in wei. */
+function valueOf({ side, amount }: MissionDraft, price: bigint, decimals: number): bigint {
+  return side === 'buy' ? amount : (amount * price) / 10n ** BigInt(decimals)
 }
 
 function runsOften({ kind }: Condition): boolean {

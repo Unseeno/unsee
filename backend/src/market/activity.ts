@@ -1,12 +1,14 @@
 import { formatEther, getAbiItem, isAddressEqual, type Address, type Hex } from 'viem'
 import { SEAPORT, WETH } from '../chain/addresses.ts'
 import type { InkClient } from '../chain/client.ts'
+import { mapLimited } from '../concurrency.ts'
 import { seaportAbi } from '../chain/seaport.ts'
 
 const BLOCKS_PER_READ = 10_000
 /** Lets a block settle on every node behind the RPC address before it is read. */
 const CONFIRMATIONS = 2
 const RECENT_TRADES = 50
+const PARALLEL_READS = 10
 
 export interface SettledTrade {
   hash: Hex
@@ -28,7 +30,7 @@ export interface Activity {
 
 interface ActivityOptions {
   client: InkClient
-  /** Settles every mission, so its orders at Seaport are the ones made with Unseeno. */
+  /** Settles every mission. An order counts if it names this wallet and this wallet sent the transaction. */
   operator: Address
   historySeconds: number
   /** Wallets we test with. They would make the numbers look better than they are. */
@@ -86,10 +88,14 @@ export class ActivityIndex {
       toBlock: BigInt(to),
       strict: true,
     })
-    for (const { args, blockNumber, transactionHash } of logs) {
+    const others = logs.filter(({ args }) => !ownWallets.some((own) => isAddressEqual(own, args.offerer)))
+    // Anybody can name the operator in an order and settle it themselves.
+    const senders = await mapLimited(others, PARALLEL_READS, async ({ transactionHash: hash }) => (await client.getTransaction({ hash })).from)
+    const settled = others.filter((_, index) => isAddressEqual(senders[index]!, operator))
+    for (const { args, blockNumber, transactionHash } of settled) {
       const [given] = args.offer
       const [wanted] = args.consideration
-      if (!given || !wanted || ownWallets.some((own) => isAddressEqual(own, args.offerer))) continue
+      if (!given || !wanted) continue
       const isBuy = isAddressEqual(given.token, WETH)
       const wei = isBuy ? given.amount : args.consideration.reduce((sum, { amount }) => sum + amount, 0n)
       this.#trades.push({

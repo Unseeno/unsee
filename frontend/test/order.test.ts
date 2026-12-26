@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { parseEther, zeroAddress, type Address } from 'viem'
 import { parseRule, serializeRule } from '../../backend/src/agent/rule.ts'
 import { FINE_UNITS, type AgentOrder } from '../../backend/src/chain/agent-order.ts'
-import { composeExit, composeMission, conditionAt, deskLimit, exitFrom, totalOf, type MissionDraft } from '../src/app/order.ts'
+import { composeExit, composeMission, conditionAt, deskLimit, exitFrom, isTiny, totalOf, type MissionDraft } from '../src/app/order.ts'
 
 const TOKEN: Address = '0xcf010BA185Fd6ee6027b141e2C32614D673f8258'
 const NOW = 1_800_000_000
@@ -161,4 +161,11 @@ test('a single order may be twenty times as big, because it trades in parts', ()
   const funds = parseEther('0.1')
   assert.equal(deskLimit(draft({ amount: parseEther('2') }), market.price, 18, funds), undefined)
   assert.equal(deskLimit(draft({ amount: parseEther('2.1') }), market.price, 18, funds), parseEther('2'))
+})
+
+test('a trade the network fee could eat into counts as tiny, on either side', () => {
+  assert.equal(isTiny(draft({ amount: parseEther('0.00005') }), market.price, 18), true)
+  assert.equal(isTiny(draft({ amount: parseEther('0.0001') }), market.price, 18), false)
+  assert.equal(isTiny(draft({ side: 'sell', amount: parseEther('0.05') }), market.price, 18), true)
+  assert.equal(isTiny(draft({ side: 'sell', amount: parseEther('1') }), market.price, 18), false)
 })
