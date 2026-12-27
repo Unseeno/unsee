@@ -13,6 +13,7 @@ What changed in Unseeno, newest first. Everything listed here is live on https:/
 ### Changed
 - The privacy guide in the docs explains the test, and what it can’t see.
 - When a public node doesn’t answer the test, the app asks another one.
+- When an order needs credits that are still in your pocket, one button in the ticket loads them. Before, it sent you to another page.
 
 ## v0.4.1: Fixes from a holder’s review (27 December 2026)
 

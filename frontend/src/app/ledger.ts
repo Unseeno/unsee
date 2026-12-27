@@ -22,6 +22,7 @@ export function ledgerOf(nodes: readonly string[], weth: Address): Ledger {
       ])
       return ether + wrapped
     },
+    etherAt: (address, blockNumber) => client.getBalance({ address, blockNumber }),
     sentBy: (address, blockNumber) => client.getTransactionCount({ address, blockNumber }),
     async payersIn(blockNumber, to) {
       const [{ transactions }, transfers] = await Promise.all([

@@ -1,7 +1,7 @@
 import type { Address } from 'viem'
 
-/** Someone who put money into a wallet. Without an address it came out of a contract, such as a bridge. */
-export type Payer = { address: Address; sentToday: number; sentEver: number } | { address?: undefined }
+/** Someone who put money into a wallet. Without an address it came out of a contract, such as a bridge, or the search didn’t reach it. */
+export type Payer = { address: Address; sentToday: number; sentEver: number; isUnseen?: undefined } | { address?: undefined; isUnseen?: true }
 
 /** Money that left one of the visitor's wallets through this app. */
 export interface SentMoney {
@@ -40,6 +40,7 @@ const includes = (list: readonly Address[], address: Address) => list.some((othe
 /** Looks at where the money of a wallet came from, the way someone would who wants to know whose it is. */
 export function judgeMoney(wallet: Address, payers: readonly Payer[], { own, paidBy }: Secrets): Finding[] {
   return payers.flatMap((payer): Finding[] => {
+    if (payer.isUnseen) return [{ isTrace: true, text: 'It has more payments, or older ones, than this test can follow. Any of them could lead to you.' }]
     if (!payer.address) return [{ isTrace: false, isUnclear: true, text: 'Some of the money came out of a contract, such as a bridge. This test can’t see who started that payment.' }]
     const { address, sentToday, sentEver } = payer
     if (includes(own, address)) return [{ isTrace: true, text: `One of your own wallets paid it: ${address}. Anyone who knows that one now knows this one.` }]
@@ -91,6 +92,6 @@ export function isHeld({ findings, crossing, isAccepted }: Examined): boolean {
 }
 
 /** On Ink the bridge is the sender. The chain where the money came in says who it really was. */
-export function joinFindings(abroad: readonly Finding[] | undefined, here: readonly Finding[]): Finding[] {
-  return abroad ? [...abroad, ...here.filter(({ isUnclear }) => !isUnclear)] : [...here]
+export function joinFindings(abroad: readonly Finding[], here: readonly Finding[]): Finding[] {
+  return abroad.length > 0 ? [...abroad, ...here.filter(({ isUnclear }) => !isUnclear)] : [...here]
 }

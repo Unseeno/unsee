@@ -98,8 +98,8 @@ export const waitingBuys = persisted<WaitingBuy[]>('waiting-buys', [])
 /** Every wallet that was ever connected here, who filled which wallet, and where money went. The Stranger Test compares them. */
 export const ownWallets = persisted<Address[]>('own-wallets', [])
 export const paidBy = persisted<Record<Address, Address[]>>('paid-by', {})
-/** What the Stranger Test found where a wallet's money came in, when that was another chain. */
-export const foundAbroad = persisted<Record<Address, Finding[]>>('found-abroad', {})
+/** What the Stranger Test found on other chains where a wallet's money came in, by the name of the chain. */
+export const foundAbroad = persisted<Record<Address, Record<string, Finding[]>>>('found-by-chain', {})
 export const sentMoney = persisted<SentMoney[]>('sent-money', [])
 /** Tokens whose balance is worth a look. */
 export const familiarTokens = persisted<Token[]>('tokens', [])

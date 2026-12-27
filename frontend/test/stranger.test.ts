@@ -93,5 +93,9 @@ test('what the bridge hides on Ink is known from the chain before it', () => {
   const other = { isTrace: false, text: 'other money' }
   const [unclear] = judgeMoney(A, [{}], world)
   assert.deepEqual(joinFindings([trace], [unclear!, other]), [trace, other])
-  assert.deepEqual(joinFindings(undefined, [unclear!]), [unclear])
+  assert.deepEqual(joinFindings([], [unclear!]), [unclear])
+})
+
+test('payments that nobody could follow hold the buy', () => {
+  assert.equal(isHeld({ findings: judgeMoney(A, [{ isUnseen: true }], world) }), true)
 })

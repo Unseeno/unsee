@@ -56,13 +56,11 @@ function WaitingCard({ buy }: { buy: WaitingBuy }) {
                 <CopyButton text={wallet}>Copy the address</CopyButton>
                 <CopyButton text={amount}>Copy the amount</CopyButton>
               </div>
+              <p>
+                Exchange doesn’t know Ink? Withdraw <strong>{exactAmount(amountToSend(missing), ETH)} ETH</strong> on {listNames(ENTRIES)} to the same address.
+                This page tests it there and carries it over.
+              </p>
             </>
-          )}
-          {!buy.crossing && (
-            <p>
-              Exchange doesn’t know Ink? Withdraw <strong>{exactAmount(amountToSend(missing), ETH)} ETH</strong> on {listNames(ENTRIES)} to the same address.
-              This page tests it there and carries it over.
-            </p>
           )}
         </>
       ) : (

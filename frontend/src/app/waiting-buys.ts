@@ -149,7 +149,8 @@ export async function sendBuy(wallet: Address): Promise<void> {
     // Another tab may have sent it a moment ago.
     waitingBuys.update((current) => current)
     const buy = waitingBuys.value.find((other) => other.wallet === wallet)
-    const examined = buy && (await examine(buy))
+    // More money may have come in while a part let its pause pass.
+    const examined = buy && (await examine(buy.pause > 0 && !buy.isAccepted ? { ...buy, findings: undefined } : buy))
     if (!examined || isHeld(examined)) return
     leaving.value = wallet
     const { [wallet]: _, ...otherFailures } = failures.value

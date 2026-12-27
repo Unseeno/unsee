@@ -2,7 +2,7 @@ import { useSignal } from '@preact/signals'
 import type { ComponentChildren } from 'preact'
 import { useEffect } from 'preact/hooks'
 import type { Address } from 'viem'
-import { pocketTotal, sessionCredits } from './credits-desk.ts'
+import { openTab, pocketTotal, sessionCredits } from './credits-desk.ts'
 import { EXPLORER_URL } from './settings.ts'
 import { formatCredits, shortAddress } from './units.ts'
 import { explain, sentCount } from './wallet.ts'
@@ -27,19 +27,26 @@ export function Account({ address }: { address: Address }) {
 
 /** Stands in for a button that costs more credits than are loaded. Credits in the pocket only need loading, not buying. */
 export function MissingCredits({ cost, children }: { cost: number; children: ComponentChildren }) {
+  const { isBusy, problem, run } = useAction()
   const pocket = pocketTotal.value
   const isLoadingEnough = (sessionCredits.value ?? 0) + pocket >= cost && pocket > 0
   return (
-    <p class="needs">
-      {children}{' '}
-      {isLoadingEnough ? (
-        <>
-          You have {formatCredits(pocket)} in your pocket. <a href="#credits">Load them first</a>
-        </>
-      ) : (
-        <a href="#credits">Get credits</a>
-      )}
-    </p>
+    <>
+      <p class="needs">
+        {children}{' '}
+        {isLoadingEnough ? (
+          <>
+            You have {formatCredits(pocket)} in your pocket.{' '}
+            <button class="quiet" type="button" disabled={isBusy.value} onClick={() => run(() => openTab(pocket))}>
+              {isBusy.value ? 'Loading them…' : 'Load them'}
+            </button>
+          </>
+        ) : (
+          <a href="#credits">Get credits</a>
+        )}
+      </p>
+      <Problem>{problem.value}</Problem>
+    </>
   )
 }
 
