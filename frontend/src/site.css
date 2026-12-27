@@ -1233,53 +1233,12 @@ main > .next {
   grid-area: auto;
 }
 
-main > .upcoming {
-  padding-top: clamp(1rem, 3vw, 3rem);
-}
-
-/* The creature sits on the edge of the slab and doesn't look. */
-.upcoming .creature {
+/* The creature sits on the edge of the newest release. */
+#keeper {
   position: relative;
   display: block;
   width: min(30rem, 78vw);
-  margin: 0 4vw -3.2% auto;
-}
-
-.slab {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem 4vw;
-  padding: clamp(1.75rem, 4vw, 4rem);
-  border-radius: 12px;
-  background: var(--ink);
-  color: var(--black);
-}
-
-.slab > p:not([aria-hidden]) {
-  align-self: end;
-  font-size: var(--copy);
-}
-
-.sealed-lines {
-  display: flex;
-  flex-wrap: wrap;
-  grid-column: 1 / -1;
-  gap: clamp(0.5rem, 1vw, 1rem);
-  margin-top: clamp(1rem, 2vw, 2rem);
-}
-
-.sealed-lines i {
-  flex: 1 1 22%;
-  height: clamp(1.75rem, 4.5vw, 4.5rem);
-  background: var(--black);
-}
-
-.sealed-lines i:nth-child(3n + 2) {
-  flex-basis: 38%;
-}
-
-.sealed-lines i:last-child {
-  flex: 0 1 30%;
+  margin: clamp(1rem, 3vw, 3rem) calc(var(--gutter) + 4vw) max(-1rem, -2.6vw) auto;
 }
 
 main > .release {
@@ -1327,8 +1286,8 @@ main > .release {
   margin-top: 2.5rem;
 }
 
-.upcoming + .release {
-  margin: var(--room) var(--gutter) 0;
+#keeper + .release {
+  margin: 0 var(--gutter);
   padding: clamp(1.75rem, 4vw, 4rem);
   border-radius: 12px;
   background: var(--print);
@@ -1516,7 +1475,6 @@ footer .full-address {
   .mission,
   .token,
   .limits,
-  .slab,
   .changelog .opening,
   main > .release,
   .docs {
