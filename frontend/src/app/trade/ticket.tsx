@@ -480,6 +480,9 @@ async function proposeFromNewWallets(inspected: Target, mission: MissionDraft, c
     note: [
       mission.trigger.kind === 'now' && 'It buys at the price of the moment when the money arrives.',
       isSplit && `Each part leaves up to ${SPREAD_MINUTES} minutes after its money arrives, at a time of its own. Keep the page open until then.`,
+      isSplit &&
+        (mission.trigger.kind === 'falls' || mission.trigger.kind === 'rises') &&
+        `Once your price is there, each part waits up to ${SPREAD_MINUTES} more minutes, so they don’t trade together. If the price leaves in the meantime, that part waits for it again.`,
       `Each wallet costs ${formatCredits(costOf(mission)!)} once it sends its buy, and we take ${openServer().protocolFeeBps / 100}% of each trade and the network cost.`,
       `The ${token.symbol} stays in the new ${isSplit ? 'wallets. Sell it from there, and don’t gather it in one place.' : 'wallet. Sell it from there.'}`,
     ]

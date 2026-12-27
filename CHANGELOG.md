@@ -20,6 +20,7 @@ What changed in Unseeno, newest first. Everything listed here is live on https:/
 - **Clearer errors:** messages say what happened and what to do next.
 - **No accidental second payment:** after an unconfirmed payment, the app warns you before you pay again.
 - **Checks before your wallet opens:** unclear numbers, token contracts, your own address, and too little left for the network fee.
+- **Split buys at a price:** the app and the docs now say that each part waits up to 15 more minutes once the price is there, so the parts don't trade together.
 - **A second public node:** when one node of Ink fails, the app asks another.
 - **Honest docs about copies:** they said that the database is never backed up. They now describe the copies of credits, and the weekly copy of the whole server that our hosting company makes.
 
