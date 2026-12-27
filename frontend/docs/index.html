@@ -166,7 +166,7 @@
           </ul>
           <p>The AI is not financial advice and promises no profit.</p>
           <h3>Stopping</h3>
-          <p>Stopping a mission in the app erases it from the server, costs nothing and leaves no trace. To be certain, cancel the order on the chain as well. That costs gas and makes the order’s amounts public.</p>
+          <p>Stopping a mission in the app erases it from the server, costs nothing and leaves nothing on the chain. To be certain, cancel the order on the chain as well. That costs gas and makes the order’s amounts public.</p>
           <h3>Tokens</h3>
           <p>Before a mission starts, the token is checked for sale blocks and transfer taxes by simulating a buy and a sell. A pass is no guarantee: a token can change its rules later. Tokens whose balances change on their own (rebasing tokens) are not supported.</p>
         </section>
@@ -285,7 +285,8 @@
             <li>A finished agent trade shows the whole signed order, including your minimum. A blind table swap shows both accounts.</li>
             <li>Until the engine runs in an enclave that anyone can verify, whoever operates the server could technically read a waiting rule. They could also run an order before its condition holds, or give you no more than the minimum you signed. They can’t go below it, or take more than you signed.</li>
             <li>In a thin pool someone can move the price up to your limit. The blind table’s 1% guard doesn’t stop a price that is held for several blocks.</li>
-            <li>The database is never backed up, so erased rules stay erased. If its disk fails, session balances fail with it. Keep unspent credits in your browser.</li>
+            <li>Every six hours the server copies loaded credits and the list of spent ones, so that a damaged database doesn’t take them with it. Only the last two copies stay, and they hold no orders, deals or wallet addresses. They are on the same disk, so a dead disk could still take everything. Keep unspent credits in your browser.</li>
+            <li>Our hosting company copies the whole server about once a week and keeps the last two copies. A rule that was waiting at that moment can stay in them for about two weeks after we erase it, together with the key that opens it.</li>
             <li>Your IP address, your timing and your amounts can still point at you.</li>
             <li>The agent doesn’t work with smart contract wallets.</li>
           </ul>
