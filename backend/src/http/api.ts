@@ -139,7 +139,8 @@ export function createApi(services: ApiServices, options: ApiOptions) {
 
   api.post('/agent/jobs', async (context) => {
     const bearer = requireBearer(context)
-    const { sealedRule, days, thinks } = await parseBody(context, schemas.agentJobRequest)
+    const { sealedRule, days, thinks, isPledged } = await parseBody(context, schemas.agentJobRequest)
+    if (!isPledged) throw new AppError(400, 'OUTDATED_PAGE', 'This page is out of date. Reload it and send the order again')
     const creditsPerDay = thinks ? prices.agentAiCreditsPerDay : prices.agentCreditsPerDay
     if (creditsPerDay === undefined) throw new AppError(503, 'AI_NOT_CONFIGURED', 'Agents that think are not available yet')
     // A full hour, because the exact second would tell when the agent was created.

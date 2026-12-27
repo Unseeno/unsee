@@ -21,8 +21,8 @@ interface Leg {
 
 /** What this browser found out about the engine's work, without asking the server. */
 export interface Proof {
-  /** `none` when no order waited for a price. */
-  condition: 'held' | 'broken' | 'none'
+  /** `none` when no order waited for a price, and `unbought` when a round trip sold although its buy never ran. */
+  condition: 'held' | 'broken' | 'unbought' | 'none'
   /** A trade that ran although the pool never showed the price it had to wait for. */
   early?: Hex | undefined
   /** How much arrived, in percent of what the pool's last price before each trade promised. */
@@ -53,6 +53,7 @@ export function conditionText(trigger: PriceTrigger): string {
 }
 
 export function proofText({ condition, keptPercent }: Proof): string {
+  if (condition === 'unbought') return 'Checked on the chain: this sold coins although the buy before it never ran. It should not have run.'
   if (condition === 'broken') return 'Checked on the chain: the pool’s price never reached the signed condition in the minute before this trade. It should not have run.'
   const kept = `${keptPercent}% of what the pool’s price promised just before has arrived. The rest is pool fees, price impact, our fee and network cost.`
   return condition === 'held' ? `Checked on the chain: the price had reached the signed condition before the trade ran. ${kept}` : `Checked on the chain: ${kept}`

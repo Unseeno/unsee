@@ -6,6 +6,8 @@ const { VITE_API_URL, VITE_MARKET_URL, VITE_RPC_URL, VITE_WALLETCONNECT_PROJECT_
 
 /** Ink's public nodes. The next one is asked when the one before doesn't answer. */
 export const NODES: readonly string[] = VITE_RPC_URL ? [VITE_RPC_URL] : INK_NODES
+/** Only this wallet settles for us. A receipt that names another one says nothing about our engine. */
+export const ENGINE_WALLET = '0x0557933bbc8B320d4e1adc5bC24CAF6B18F9aed4'
 export const EXPLORER_URL = 'https://explorer.inkonchain.com'
 /** Public prices come from a server of their own, which works before launch as well. */
 export const MARKET_URL = VITE_MARKET_URL || '/market'

@@ -55,7 +55,7 @@ describe('HTTP API', () => {
 
   test('an agent is prepaid per day and can be stopped by its id', async () => {
     const bearer = await session(10)
-    const { status, body } = await post('/agent/jobs', { sealedRule: '0xabcd', days: 3 }, bearer)
+    const { status, body } = await post('/agent/jobs', { isPledged: true, sealedRule: '0xabcd', days: 3 }, bearer)
     assert.equal(status, 200)
     assert.equal(services.sessions.balance(bearer), 40_000)
     const [job] = services.jobs.active()
@@ -82,7 +82,7 @@ describe('HTTP API', () => {
 
   test('an agent that thinks costs its own price and shows its diary', async () => {
     const bearer = await session(10)
-    const { body } = await post('/agent/jobs', { sealedRule: '0xabcd', days: 1, thinks: true }, bearer)
+    const { body } = await post('/agent/jobs', { isPledged: true, sealedRule: '0xabcd', days: 1, thinks: true }, bearer)
     assert.equal(services.sessions.balance(bearer), 50_000)
     assert.equal(services.jobs.active()[0]!.thinks, true)
 
@@ -95,7 +95,7 @@ describe('HTTP API', () => {
   test('sells no thinking agents while there is no AI', async () => {
     services.prices.agentAiCreditsPerDay = undefined
     const bearer = await session(10)
-    const { status, body } = await post('/agent/jobs', { sealedRule: '0xabcd', days: 1, thinks: true }, bearer)
+    const { status, body } = await post('/agent/jobs', { isPledged: true, sealedRule: '0xabcd', days: 1, thinks: true }, bearer)
     assert.equal(status, 503)
     assert.equal(body.error.code, 'AI_NOT_CONFIGURED')
     assert.equal(services.sessions.balance(bearer), 100_000)
@@ -107,7 +107,7 @@ describe('HTTP API', () => {
       throw new Error('disk full')
     }
     const bearer = await session(10)
-    assert.equal((await post('/agent/jobs', { sealedRule: '0xabcd', days: 3 }, bearer)).status, 500)
+    assert.equal((await post('/agent/jobs', { isPledged: true, sealedRule: '0xabcd', days: 3 }, bearer)).status, 500)
     assert.equal(services.sessions.balance(bearer), 100_000)
   })
 
@@ -123,8 +123,15 @@ describe('HTTP API', () => {
     assert.deepEqual(responses.map(({ status, body }) => [status, body.error.code]), Array(2).fill([503, 'NOT_LAUNCHED']))
   })
 
+  test('a page from before conditions were signed is told to reload, and pays nothing', async () => {
+    const bearer = await session(10)
+    const { status, body } = await post('/agent/jobs', { sealedRule: '0xabcd', days: 3 }, bearer)
+    assert.deepEqual([status, body.error.code], [400, 'OUTDATED_PAGE'])
+    assert.equal(services.sessions.balance(bearer), 100_000)
+  })
+
   test('an agent is not created without enough credits', async () => {
-    const { status, body } = await post('/agent/jobs', { sealedRule: '0xabcd', days: 3 }, await session(5))
+    const { status, body } = await post('/agent/jobs', { isPledged: true, sealedRule: '0xabcd', days: 3 }, await session(5))
     assert.equal(status, 402)
     assert.equal(body.error.code, 'INSUFFICIENT_CREDITS')
     assert.equal(services.jobs.active().length, 0)

@@ -59,6 +59,7 @@ const newThinker = () =>
 
 const rule = (changes: Partial<AgentRule['order']> = {}, brief = 'Be patient.'): AgentRule => ({
   trigger: { kind: 'judgment', brief, diaryKey: userKeys.publicKey },
+  secret: '0x',
   order: {
     account: coin,
     poolKey: { currency0: zeroAddress, currency1: coin, fee: 0, tickSpacing: 60, hooks: zeroAddress },

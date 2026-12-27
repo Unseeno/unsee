@@ -1,4 +1,5 @@
 import { bytesToHex, parseEther, type Address, type Hex } from 'viem'
+import { pledge } from '../../../backend/src/agent/pledge.ts'
 import { MIN_JUDGMENT_INTERVAL, type AgentRule, type PriceTrigger, type Trigger } from '../../../backend/src/agent/rule.ts'
 import { FINE_UNITS, type AgentOrder } from '../../../backend/src/chain/agent-order.ts'
 import type { PoolKey } from '../../../backend/src/chain/pools.ts'
@@ -60,8 +61,7 @@ export function composeMission(draft: MissionDraft, market: Market, diaryKey: He
     salt: randomSalt(),
   }
   return {
-    trigger: triggerOf(draft.trigger, price, diaryKey),
-    order,
+    ...pledge(order, triggerOf(draft.trigger, price, diaryKey)),
     runs,
     interval: pauseOf(draft),
     tableSeconds: isRepeated ? 0 : draft.tableMinutes * 60,

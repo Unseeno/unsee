@@ -24,6 +24,8 @@ export const agentJobRequest = z.strictObject({
   sealedRule: bytes.refine((value) => value.length <= 16_384),
   days: z.int().min(1).max(30),
   thinks: z.boolean().default(false),
+  /** Pages from before conditions were signed don't say this. The engine would refuse their rules. */
+  isPledged: z.literal(true).optional(),
 })
 
 export const dealRequest = z.strictObject({ ciphertext: bytes, expiresAt: z.int() })

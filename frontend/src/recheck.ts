@@ -27,14 +27,17 @@ export function startRecheck(): void {
 
 async function judge(text: string): Promise<{ text: string; isBroken: boolean }> {
   // Most visitors never need this part.
-  const [{ readReceipt }, { checkTrades }, { conditionText, proofText }] = await Promise.all([
+  const [{ readReceipt, requireEngine }, { checkTrades }, { ENGINE_WALLET }, { conditionText, proofText }, { isPriceTrigger }] = await Promise.all([
     import('./app/trade-receipt.ts'),
     import('./app/trade-check.ts'),
+    import('./app/settings.ts'),
     import('./app/trade-proof.ts'),
+    import('../../backend/src/agent/rule.ts'),
   ])
   const receipt = readReceipt(text)
+  requireEngine(receipt, ENGINE_WALLET)
   const proof = await checkTrades(receipt)
-  const conditions = receipt.orders.flatMap(({ trigger, order }) => (trigger ? `${order.zeroForOne ? 'buy' : 'sell'} ${conditionText(trigger)}` : []))
+  const conditions = receipt.orders.flatMap(({ trigger, order }) => (isPriceTrigger(trigger) ? `${order.zeroForOne ? 'buy' : 'sell'} ${conditionText(trigger)}` : []))
   return { text: `Signed: ${conditions.join(', ') || 'no price to wait for'}. ${proofText(proof)}${proof.early ? ` ${proof.early}` : ''}`, isBroken: proof.condition === 'broken' }
 }
 

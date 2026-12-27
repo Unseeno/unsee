@@ -1,7 +1,8 @@
 import { signal } from '@preact/signals'
 import type { Address, Hex } from 'viem'
 import type { DiaryPage } from '../../../backend/src/agent/mind-store.ts'
-import { isPriceTrigger, serializeRule } from '../../../backend/src/agent/rule.ts'
+import { pledge, type Pledge } from '../../../backend/src/agent/pledge.ts'
+import { serializeRule } from '../../../backend/src/agent/rule.ts'
 import type { DiaryEntry } from '../../../backend/src/agent/thinker.ts'
 import { SEAPORT } from '../../../backend/src/chain/addresses.ts'
 import { toSwap } from '../../../backend/src/chain/agent-order.ts'
@@ -21,7 +22,6 @@ import { isFinal, reports, type MissionReport, type MissionStatus } from './miss
 import { composeExit, composeMission, totalOf, type MissionDraft } from './order.ts'
 import { cancelSwaps, readCounter, signSwap } from './seaport.ts'
 import { checkTrades } from './trade-check.ts'
-import { pledge } from './trade-receipt.ts'
 import { WETH, type Token } from './tokens.ts'
 import { refuseContractWallet } from './wallet.ts'
 
@@ -72,9 +72,7 @@ export async function prepareMission(draft: MissionDraft, { token, poolKey, pric
   await refuseContractWallet(account)
   const [counter, now, sentAfter, diaryKeys] = await Promise.all([readCounter(account), chainTime(), chain.getBlockNumber(), generateSealKeys()])
   const { decimals } = token
-  const composed = composeMission(draft, { account, poolKey, price, decimals, counter, now }, diaryKeys.publicKey)
-  const entry = pledge(composed.order, isPriceTrigger(composed.trigger) ? composed.trigger : undefined)
-  const rule = { ...composed, order: entry.order }
+  const rule = composeMission(draft, { account, poolKey, price, decimals, counter, now }, diaryKeys.publicKey)
   const sale = draft.exit && pledge(composeExit(draft.exit, rule.order, decimals, draft.tolerancePercent), draft.exit)
   const [spends, receives] = draft.side === 'buy' ? [WETH, token] : [token, WETH]
 
@@ -84,7 +82,7 @@ export async function prepareMission(draft: MissionDraft, { token, poolKey, pric
   const swap = toSwap(rule.order, operator)
   const signature = await signSwap(swap)
   const saleSwap = sale && toSwap(sale.order, operator)
-  const exit = draft.exit && sale && saleSwap && { trigger: draft.exit, order: sale.order, signature: await signSwap(saleSwap) }
+  const exit = sale && saleSwap && { ...sale, signature: await signSwap(saleSwap) }
 
   return {
     sealedRule: await seal(enginePublicKey, serializeRule({ ...rule, signature, exit })),
@@ -101,14 +99,17 @@ export async function prepareMission(draft: MissionDraft, { token, poolKey, pric
       runs: rule.runs,
       expiresAt: Number(rule.order.deadline),
       waitsAt: 'price' in rule.trigger ? rule.trigger.price : undefined,
-      terms: { operator, entry, exit: sale },
+      terms: { operator, entry: withoutBrief(rule), exit: sale },
       ...(rule.trigger.kind === 'judgment' && { diaryKeys }),
     },
   }
 }
 
+/** What the AI was told stays out of receipts. Only the kind of condition was signed. */
+const withoutBrief = ({ order, trigger, secret }: Pledge): Pledge => ({ order, secret, trigger: trigger.kind === 'judgment' ? { kind: 'judgment' } : trigger })
+
 export async function sendMission({ sealedRule, days, mission }: ReadyMission): Promise<void> {
-  const body = { sealedRule, days, thinks: mission.diaryKeys !== undefined }
+  const body = { sealedRule, days, thinks: mission.diaryKeys !== undefined, isPledged: true }
   const { id } = await openServer().api.post<{ id: string }>('/agent/jobs', body, session.value ?? undefined)
   missions.update((current) => [{ ...mission, id }, ...current])
   remember(mission.receives)
@@ -119,10 +120,11 @@ export async function sendMission({ sealedRule, days, mission }: ReadyMission): 
 
 /** Asks how the missions are doing. When one is over, its words are erased here as well. */
 export async function refreshMissions(): Promise<void> {
+  const now = Date.now() / 1_000
   const entries = await Promise.all(
     missions.value.map(async (mission) => {
       const known = reports.value[mission.id]
-      if (known && isFinal(mission, known)) return [mission.id, known] as const
+      if (known && isFinal(mission, known, now)) return [mission.id, known] as const
       // One that can't be read keeps its last report, and doesn't hold up the others.
       return [mission.id, await report(mission).catch(() => known)] as const
     }),
@@ -134,14 +136,14 @@ export async function refreshMissions(): Promise<void> {
   // The terms stay until the trades have been checked against them.
   const isChecked = (mission: Mission) => {
     const report = reports.value[mission.id]
-    return report !== undefined && isFinal(mission, report) && (report.check !== undefined || report.spent === undefined)
+    return report !== undefined && isFinal(mission, report, now) && (report.check !== undefined || (report.spent ?? report.sale) === undefined)
   }
   const erase = (mission: Mission): Mission => ({
     ...mission,
     sentence: '',
     waitsAt: undefined,
     swaps: swapsLeft(mission),
-    check: mission.check ?? reports.value[mission.id]?.check,
+    check: reports.value[mission.id]?.check ?? mission.check,
     terms: isChecked(mission) ? undefined : mission.terms,
   })
   if (missions.value.some((mission) => (mission.sentence || (mission.terms && isChecked(mission))) && isOver(mission))) {
@@ -171,7 +173,7 @@ export async function stopMission({ id }: Mission): Promise<void> {
 /** Makes the signatures worthless, whatever any server still remembers. */
 export async function cancelOnChain({ id, swaps }: Mission): Promise<void> {
   await cancelSwaps(swaps)
-  missions.update((current) => current.map((mission) => (mission.id === id ? { ...mission, swaps: [] } : mission)))
+  missions.update((current) => current.map((mission) => (mission.id === id ? { ...mission, swaps: [], isCancelled: true } : mission)))
 }
 
 export function forgetMission({ id }: Mission): void {
@@ -191,15 +193,16 @@ async function report(mission: Mission): Promise<MissionReport> {
     ...(entry.share > 0 && { spent: entry.spent, received: entry.received }),
     ...(exit && exit.share > 0 && { sale: { sold: exit.spent, returned: exit.received } }),
     // The mission is reported even when its trades can’t be checked right now.
-    check: mission.check ?? (await check(mission, entry, exit || undefined).catch(() => undefined)),
+    check: mission.terms ? await check(mission, entry, exit || undefined).catch(() => undefined) : mission.check,
   }
 }
 
 async function check({ terms }: Mission, entry: Trades, exit: Trades | undefined): Promise<Check | undefined> {
-  if (!terms || entry.hashes.length === 0) return undefined
-  const orders = [{ ...terms.entry, trades: entry.hashes }, ...(terms.exit && exit ? [{ ...terms.exit, trades: exit.hashes }] : [])]
-  const receipt = { operator: terms.operator, orders }
+  const sales = exit?.hashes ?? []
+  if (!terms || entry.hashes.length + sales.length === 0) return undefined
+  const receipt = { operator: terms.operator, orders: [{ ...terms.entry, trades: entry.hashes }, ...(terms.exit ? [{ ...terms.exit, trades: sales }] : [])] }
   const proof = await checkTrades(receipt)
+  if (entry.hashes.length === 0) return { proof: { ...proof, condition: 'unbought', early: sales[0] }, receipt }
   return { proof, receipt: proof.condition === 'none' ? undefined : receipt }
 }
 

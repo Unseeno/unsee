@@ -5,7 +5,7 @@ What changed in Unseeno, newest first. Everything listed here is live on https:/
 ## v0.6: Amounts, timing and proof (28 December 2026)
 
 ### New
-- Every price condition is now sealed into the signature of its order. When the agent has traded, your browser reads the pool's price from the chain and tells you whether the condition really held, and how much of the pool's price arrived.
+- Every price condition is now sealed into the signature of its order. When the agent has traded, your browser reads the pool's price from the chain and tells you whether the condition really held, and how much of the pool's price arrived. The engine refuses an order whose condition isn't the signed one.
 - Save a receipt of a checked trade. Anyone can open it on the explorer page and repeat the check, without asking our server.
 - A guide in the Trade room leads you to your first mission and ticks off what is done. The docs explain it step by step.
 - The app tells you when you are offline, when Ink's public nodes don't answer, and when a buy is stuck and needs you.

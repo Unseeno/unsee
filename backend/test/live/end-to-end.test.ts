@@ -4,6 +4,7 @@ import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { erc20Abi, parseEther, zeroAddress, type Address } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
+import { pledge } from '../../src/agent/pledge.ts'
 import { serializeRule } from '../../src/agent/rule.ts'
 import { POOL_MANAGER, SEAPORT, WETH } from '../../src/chain/addresses.ts'
 import { FINE_UNITS, toSwap, type AgentOrder } from '../../src/chain/agent-order.ts'
@@ -121,7 +122,7 @@ async function request(method: string, path: string, body?: unknown, session?: s
 }
 
 async function startAgent(account: typeof user, changes: Partial<AgentOrder>, tableSeconds = 0): Promise<string> {
-  const order: AgentOrder = {
+  const plain: AgentOrder = {
     account: account.address,
     poolKey,
     zeroForOne: true,
@@ -133,10 +134,11 @@ async function startAgent(account: typeof user, changes: Partial<AgentOrder>, ta
     salt: `0x${'01'.repeat(32)}`,
     ...changes,
   }
-  const signature = await account.signTypedData(swapTypedData(toSwap(order, config.operator)))
-  const rule = serializeRule({ trigger: { kind: 'schedule' }, order, signature, runs: 1, interval: 0, tableSeconds })
+  const pledged = pledge(plain, { kind: 'schedule' } as const)
+  const signature = await account.signTypedData(swapTypedData(toSwap(pledged.order, config.operator)))
+  const rule = serializeRule({ ...pledged, signature, runs: 1, interval: 0, tableSeconds })
   const sealedRule = await seal(config.enginePublicKey, rule)
-  return (await request('POST', '/agent/jobs', { sealedRule, days: 1 }, bearer)).id
+  return (await request('POST', '/agent/jobs', { sealedRule, days: 1, isPledged: true }, bearer)).id
 }
 
 const approve = (account: typeof user, token: Address) => write(chain, account, token, erc20Abi, 'approve', [SEAPORT, 2n ** 256n - 1n])

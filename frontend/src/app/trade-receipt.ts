@@ -1,48 +1,22 @@
-import { encodeAbiParameters, keccak256, type Address, type Hex } from 'viem'
+import { isAddressEqual, type Address, type Hex } from 'viem'
 import { z } from 'zod'
-import { bytes32, orderSchema, priceTriggerSchema, toJson, type PriceTrigger } from '../../../backend/src/agent/rule.ts'
-import type { AgentOrder } from '../../../backend/src/chain/agent-order.ts'
+import { isPledged, type Pledge } from '../../../backend/src/agent/pledge.ts'
+import { bytes32, orderSchema, priceTriggerSchema, toJson } from '../../../backend/src/agent/rule.ts'
 import { address } from '../../../backend/src/fields.ts'
-
-/**
- * An order whose signature covers its condition too. Seaport lets the signer choose the salt, so it holds a hash of the
- * condition and a secret. The chain shows the hash, and whoever knows the secret can prove later what was agreed.
- */
-export interface PledgedOrder {
-  order: AgentOrder
-  /** Orders without a price to wait for have neither of these. */
-  trigger?: PriceTrigger | undefined
-  secret?: Hex | undefined
-}
 
 /** Proves to anyone when an order was allowed to trade, and which trades it made. */
 export interface TradeReceipt {
   operator: Address
-  orders: (PledgedOrder & { trades: Hex[] })[]
-}
-
-/** Turns the order's random salt into the secret of its pledge. */
-export function pledge(order: AgentOrder, trigger: PriceTrigger | undefined): PledgedOrder {
-  if (!trigger) return { order }
-  return { order: { ...order, salt: pledgeOf(trigger, order.salt) }, trigger, secret: order.salt }
-}
-
-export function isPledged({ order, trigger, secret }: PledgedOrder): boolean {
-  return trigger !== undefined && secret !== undefined && pledgeOf(trigger, secret) === order.salt
-}
-
-function pledgeOf(trigger: PriceTrigger, secret: Hex): Hex {
-  const [low, high] = trigger.kind === 'price_outside' ? [trigger.floor, trigger.target] : [trigger.price, 0n]
-  const parts = [{ type: 'string' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'bytes32' }] as const
-  return keccak256(encodeAbiParameters(parts, [trigger.kind, low, high, secret]))
+  orders: (Pledge & { trades: Hex[] })[]
 }
 
 const FORMAT = 'unseeno-trade-receipt-1'
+const condition = z.union([priceTriggerSchema, z.strictObject({ kind: z.enum(['schedule', 'judgment']) })])
 const receiptSchema = z.strictObject({
   format: z.literal(FORMAT),
   operator: address,
   orders: z
-    .array(z.strictObject({ order: orderSchema, trigger: priceTriggerSchema.optional(), secret: bytes32.optional(), trades: z.array(bytes32).max(1_000) }))
+    .array(z.strictObject({ order: orderSchema, trigger: condition, secret: bytes32, trades: z.array(bytes32).max(1_000) }))
     .min(1)
     .max(2),
 })
@@ -50,10 +24,19 @@ const receiptSchema = z.strictObject({
 export const writeReceipt = (receipt: TradeReceipt): string => toJson({ format: FORMAT, ...receipt })
 
 export function readReceipt(text: string): TradeReceipt {
+  let receipt: TradeReceipt
   try {
     const { operator, orders } = receiptSchema.parse(JSON.parse(text))
-    return { operator, orders }
+    receipt = { operator, orders }
   } catch {
     throw new Error('This file is not a trade receipt')
   }
+  if (!receipt.orders.every(isPledged)) throw new Error('The condition in this receipt is not the one that was signed')
+  return receipt
+}
+
+/** A file can come from anyone, also from someone who wants to blame us. */
+export function requireEngine({ operator, orders }: TradeReceipt, engine: Address): void {
+  if (!isAddressEqual(operator, engine)) throw new Error('This receipt names another wallet than our engine’s, so it says nothing about us')
+  if (orders[0]!.trades.length === 0) throw new Error('This receipt leaves out the trades of its first order')
 }

@@ -5,6 +5,7 @@ import { AgentEngine } from '../src/agent/engine.ts'
 import { JobStore } from '../src/agent/jobs.ts'
 import { MindStore } from '../src/agent/mind-store.ts'
 import { Operator } from '../src/agent/operator.ts'
+import { pledge } from '../src/agent/pledge.ts'
 import { serializeRule, type AgentRule, type PriceTrigger, type Trigger } from '../src/agent/rule.ts'
 import { Thinker } from '../src/agent/thinker.ts'
 import { poolTradeCalls } from '../src/agent/trade-calls.ts'
@@ -202,14 +203,14 @@ describe('agent engine', () => {
   })
 
   test('a long schedule trades its very last run', async () => {
-    const order = buyOrder(alice, parseEther('2'), { units: 200, minAmountOut: 200n })
+    const { order, secret } = pledge(buyOrder(alice, parseEther('2'), { units: 200, minAmountOut: 200n }), schedule)
     const signature = await sign(alice, order)
     const desk = { operator: operatorAccount.address, treasury, feeBps: FEE_BPS }
     const operator = new Operator({ client: chain.publicClient, wallet: chain.walletFor(operatorAccount), networkFee: async () => 0n })
     const calls = poolTradeCalls({ order, signature, units: 198 }, { relayFee: 0n, minAmountOut: 0n }, desk)
     assert.equal((await operator.send(calls, 1_000_000n, () => true)).status, 'success')
 
-    const id = await addJob({ trigger: schedule, order, signature, runs: 200, interval: 0, tableSeconds: 0 })
+    const id = await addJob({ trigger: schedule, order, secret, signature, runs: 200, interval: 0, tableSeconds: 0 })
     await engine.tick()
     assert.equal(jobs.status(id), 'active')
     await engine.tick()
@@ -381,9 +382,9 @@ describe('agent engine', () => {
   })
 
   test('stopped, expired and on-chain cancelled jobs never trade', async () => {
-    const order = buyOrder(alice, parseEther('1'))
-    await write(chain, alice, SEAPORT, seaportAbi, 'cancel', [[componentsOf(swapOf(order))]])
-    const cancelled = await submit(schedule, order)
+    const signed = pledge(buyOrder(alice, parseEther('1')), schedule)
+    const cancelled = await addJob({ ...signed, signature: await sign(alice, signed.order), runs: 1, interval: 0, tableSeconds: 0 })
+    await write(chain, alice, SEAPORT, seaportAbi, 'cancel', [[componentsOf(swapOf(signed.order))]])
     const stopped = await submit(schedule)
     jobs.stop(stopped)
     const expired = await submit(schedule, {}, { expiresAt: 1 })
@@ -712,8 +713,8 @@ interface Terms extends Partial<Pick<AgentRule, 'runs' | 'interval' | 'tableSeco
 }
 
 async function submit(trigger: Trigger, changes: Partial<AgentOrder> = {}, { signer = alice, expiresAt, thinks, ...terms }: Terms = {}) {
-  const order = buyOrder(alice, parseEther('1'), changes)
-  const rule = { trigger, order, signature: await sign(signer, order), runs: 1, interval: 0, tableSeconds: 0, ...terms }
+  const { order, secret } = pledge(buyOrder(alice, parseEther('1'), changes), trigger)
+  const rule = { trigger, order, secret, signature: await sign(signer, order), runs: 1, interval: 0, tableSeconds: 0, ...terms }
   return addJob(rule, expiresAt, thinks)
 }
 
@@ -739,8 +740,8 @@ const fundOperator = (ether: string) => chain.testClient.setBalance({ address: o
 
 /** A buy of Alice's that sells again once `trigger` of the exit holds. */
 async function submitRoundTrip(trigger: Trigger, buy: Partial<AgentOrder>, exitTrigger: PriceTrigger, terms: Terms = {}, sellChanges: Partial<AgentOrder> = {}) {
-  const sell = buyOrder(alice, parseEther('2'), { zeroForOne: false, ...sellChanges })
-  const exit = { trigger: exitTrigger, order: sell, signature: await sign(alice, sell) }
+  const sell = pledge(buyOrder(alice, parseEther('2'), { zeroForOne: false, ...sellChanges }), exitTrigger)
+  const exit = { ...sell, signature: await sign(alice, sell.order) }
   return submit(trigger, buy, { ...terms, exit, thinks: trigger.kind === 'judgment' })
 }
 

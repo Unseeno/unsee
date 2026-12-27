@@ -4,6 +4,7 @@ import type { AgentOrder, SignedOrder } from '../chain/agent-order.ts'
 import { isEthPool } from '../chain/pools.ts'
 import { AppError } from '../errors.ts'
 import { address, bytes, poolKey } from '../fields.ts'
+import { isPledged, type Condition } from './pledge.ts'
 
 /** An AI decides when to trade each part. */
 export interface Judgment {
@@ -17,7 +18,7 @@ export interface Judgment {
 /** Prices are wei per whole token. `price_outside` holds at or below the floor, and at or above the target. */
 export type PriceTrigger = { kind: 'price_below' | 'price_above'; price: bigint } | { kind: 'price_outside'; floor: bigint; target: bigint }
 
-export const isPriceTrigger = (trigger: Trigger): trigger is PriceTrigger => trigger.kind.startsWith('price_')
+export const isPriceTrigger = (trigger: Condition): trigger is PriceTrigger => trigger.kind.startsWith('price_')
 
 /** The engine trades by this test, and the browser checks finished trades with it. */
 export function isPriceReached(trigger: PriceTrigger, price: bigint): boolean {
@@ -37,11 +38,14 @@ const MAX_UNITS = 1_000_000
 /** A sell of whatever the buy brought in. It is signed for more than that, and the agent trades the units it needs. */
 interface Exit extends SignedOrder {
   trigger: PriceTrigger
+  secret: Hex
 }
 
 /** One signed order and the condition for running it. */
 export interface AgentRule extends SignedOrder {
   trigger: Trigger
+  /** Opens the pledge in the order's salt, which proves that the wallet signed this very condition. */
+  secret: Hex
   /** Equal parts the order is traded in. */
   runs: number
   /** Seconds between two runs. */
@@ -94,16 +98,19 @@ const ruleSchema: z.ZodType<AgentRule, unknown> = z
       z.strictObject({ kind: z.literal('judgment'), brief: z.string().max(MAX_BRIEF_LENGTH), diaryKey: bytes32 }),
     ]),
     order: orderSchema,
+    secret: bytes32,
     signature: bytes,
     runs: z.int().min(1).max(MAX_RUNS),
     interval: smallUint(32),
     tableSeconds: z.int().min(0).max(86_400),
-    exit: z.strictObject({ trigger: priceTriggerSchema, order: orderSchema, signature: bytes }).optional(),
+    exit: z.strictObject({ trigger: priceTriggerSchema, order: orderSchema, secret: bytes32, signature: bytes }).optional(),
   })
   // Runs of a repeated order are too coarse to match with another order, so waiting for one would be in vain.
   .refine(({ order, runs, tableSeconds }) => runs === 1 || (order.units === runs && tableSeconds === 0))
   .refine(({ trigger, interval, tableSeconds }) => trigger.kind !== 'judgment' || (interval >= MIN_JUDGMENT_INTERVAL && tableSeconds === 0))
   .refine(({ order, exit }) => !exit || isRoundTrip(order, exit.order))
+  // Otherwise someone could sign one condition, send another, and blame the engine for the difference.
+  .refine((rule) => isPledged(rule) && (!rule.exit || isPledged(rule.exit)))
 
 function isRoundTrip(buy: AgentOrder, sell: AgentOrder): boolean {
   const isSamePool = JSON.stringify(buy.poolKey) === JSON.stringify(sell.poolKey)

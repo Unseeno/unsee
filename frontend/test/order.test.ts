@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { pledge } from '../../backend/src/agent/pledge.ts'
 import { parseEther, zeroAddress, type Address } from 'viem'
 import { parseRule, serializeRule } from '../../backend/src/agent/rule.ts'
 import { FINE_UNITS, type AgentOrder } from '../../backend/src/chain/agent-order.ts'
@@ -139,7 +140,7 @@ test('an exit covers more than the buy should bring, and may sell well below the
   // Without a floor the usual tolerance counts from the target.
   assert.ok(Math.abs(lowestRate(composeExit(exitFrom(market.price, 50, 0)!, mission.order, 18, 10)) - 0.00135) < 1e-7)
 
-  const exit = { trigger: exitFrom(market.price, 50, 20)!, order: guarded, signature: '0xab' as const }
+  const exit = { ...pledge(guarded, exitFrom(market.price, 50, 20)!), signature: '0xab' as const }
   assert.ok(parseRule(serializeRule({ ...mission, signature: '0xab', exit })))
 })
 

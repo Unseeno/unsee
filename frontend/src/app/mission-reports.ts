@@ -20,10 +20,17 @@ const UNSOLD_PERCENT = 1n
 
 export const isSold = ({ sale, received = 0n }: MissionReport): boolean => sale !== undefined && sale.sold * 100n >= received * (100n - UNSOLD_PERCENT)
 
-/** Whether a report can’t change any more. The server knows that a mission is done a moment before our node shows its last trade. */
-export function isFinal({ runs, exitHash }: Pick<Mission, 'runs' | 'exitHash'>, report: MissionReport): boolean {
-  if (report.status !== 'done') return report.status !== 'active'
-  return report.runs >= runs && (!exitHash || isSold(report))
+/** Blocks and clocks don't agree to the second. */
+const LATE_SECONDS = 60
+
+/**
+ * Whether nothing can trade any more. The server's word isn't enough for that: what was signed can trade until it is
+ * used up, cancelled on the chain, or out of time.
+ */
+export function isFinal({ runs, exitHash, expiresAt, isCancelled }: Pick<Mission, 'runs' | 'exitHash' | 'expiresAt' | 'isCancelled'>, report: MissionReport, now: number): boolean {
+  if (report.status === 'active') return false
+  const isUsedUp = report.runs >= runs && (!exitHash || isSold(report))
+  return isUsedUp || isCancelled === true || now > expiresAt + LATE_SECONDS
 }
 
 /** How the missions are doing, by the server's name for them. */

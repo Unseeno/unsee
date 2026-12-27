@@ -1,5 +1,6 @@
 import type { Address, Hex } from 'viem'
 import type { SignedDeal } from '../../../backend/src/client/otc.ts'
+import type { Pledge } from '../../../backend/src/agent/pledge.ts'
 import type { Swap } from '../../../backend/src/chain/seaport.ts'
 import type { PendingCredit } from '../../../backend/src/client/credits.ts'
 import type { SealKeys } from '../../../backend/src/crypto/sealed-box.ts'
@@ -12,7 +13,7 @@ import type { MissionDraft } from './order.ts'
 import type { Finding, SentMoney } from './stranger.ts'
 import type { Token } from './tokens.ts'
 import type { Proof } from './trade-proof.ts'
-import type { PledgedOrder, TradeReceipt } from './trade-receipt.ts'
+import type { TradeReceipt } from './trade-receipt.ts'
 
 /** Credits that are paid for or claimed, but not signed yet. */
 export interface Order {
@@ -35,6 +36,8 @@ export interface Mission {
   exitHash?: Hex | undefined
   /** What was signed. Needed to cancel it on the chain, and erased when there is nothing left to cancel. */
   swaps: Swap[]
+  /** Its signatures are worthless since a transaction of the user. */
+  isCancelled?: boolean
   /** The latest block before it was sent, to find its trades on the chain. */
   sentAfter: bigint
   account: Address
@@ -54,8 +57,8 @@ export interface Mission {
 
 export interface Terms {
   operator: Address
-  entry: PledgedOrder
-  exit?: PledgedOrder | undefined
+  entry: Pledge
+  exit?: Pledge | undefined
 }
 
 export interface Check {
