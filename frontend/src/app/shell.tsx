@@ -10,6 +10,7 @@ import { DealsRoom } from './rooms/deals.tsx'
 import { TradeRoom } from './rooms/trade.tsx'
 import { WalletRoom } from './rooms/wallet.tsx'
 import { parseRoute, ROOMS, type Room, type Route } from './route.ts'
+import { serverNotice, type ServerProblem } from './server-notice.ts'
 import { SheetView } from './sheet-view.tsx'
 import { watchWaitingBuys } from './waiting-buys.ts'
 import { WalletButton } from './wallet-button.tsx'
@@ -25,14 +26,21 @@ const rooms: Record<Room, { name: string; headline: string }> = {
   credits: { name: 'Credits', headline: 'Pay with no name' },
 }
 
+const SECONDS_BETWEEN_CALLS = 10
+
 export function Shell() {
   const { room, deal } = route.value
   useEffect(() => {
     if (typeof server.value === 'object') return watchWaitingBuys()
   }, [server.value])
-  // Prices are public, so this room is open before launch as well.
+  useEffect(() => {
+    if (server.value !== 'offline') return
+    const timer = setInterval(loadConfig, SECONDS_BETWEEN_CALLS * 1_000)
+    return () => clearInterval(timer)
+  }, [server.value])
+  // Prices don't come from the server that sends orders, so this room is always open.
   const isTrading = room === 'trade'
-  const headline = isTrading ? rooms.trade.headline : server.value === 'closed' ? 'Not open yet' : deal ? 'Read it first' : rooms[room].headline
+  const headline = isTrading ? rooms.trade.headline : server.value === 'closed' ? 'No server here' : deal ? 'Read it first' : rooms[room].headline
   useEffect(() => {
     document.title = `${rooms[room].name}: Unseeno`
     if (!location.hash.endsWith('/backup')) scrollTo({ top: 0, behavior: 'instant' })
@@ -106,7 +114,7 @@ function Lazy({ load }: { load: () => Promise<ComponentType> }) {
   return <View />
 }
 
-function Closed({ state }: { state: 'loading' | 'closed' | 'offline' }) {
+function Closed({ state }: { state: ServerProblem }) {
   if (state === 'loading') return <p class="lonely">Turning on the lights…</p>
   if (state === 'offline') {
     return (
@@ -120,7 +128,7 @@ function Closed({ state }: { state: 'loading' | 'closed' | 'offline' }) {
   }
   return (
     <div class="lonely">
-      <p>Unseeno launches on Ink, and this door opens on the same day. Until then, the demos show how it works.</p>
+      <p>{serverNotice(state)}</p>
       <a class="button" href="/agent/">
         Try the agent demo
       </a>

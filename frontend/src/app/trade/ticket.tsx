@@ -13,6 +13,7 @@ import { SMALL_TRADE, deskLimit, isTiny, totalOf, type Condition, type MissionDr
 import { SPREAD_MINUTES, leastShare } from '../new-wallets.ts'
 import { MissingCredits, Problem, useAction, useRefresh } from '../parts.tsx'
 import { readAllowance } from '../seaport.ts'
+import { serverNotice } from '../server-notice.ts'
 import { ask } from '../sheet.ts'
 import { ETH, WETH, type Token } from '../tokens.ts'
 import { describeAmount, formatCap, formatChange, formatCredits, formatEthPrice, parseAmount, toEth, toWei } from '../units.ts'
@@ -314,8 +315,7 @@ function obstacleOf(mission: MissionDraft | undefined, target: Target | undefine
   if (typeof server.value !== 'object') {
     return (
       <p class="needs">
-        {server.value === 'offline' ? 'Our server doesn’t answer, so no new missions for now. Your money is in your wallet.' : 'Prices are live. Sending agents starts on launch day.'}{' '}
-        <a href="/agent/">Try the demo</a>
+        {serverNotice(server.value)} <a href="/agent/">Try the demo</a>
       </p>
     )
   }

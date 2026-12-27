@@ -2,6 +2,7 @@ import { signal } from '@preact/signals'
 import type { Address, Hex } from 'viem'
 import type { IssuerPublicKeys } from '../../../backend/src/credits/types.ts'
 import type { ApiClient } from './api.ts'
+import type { ServerProblem } from './server-notice.ts'
 import { api } from './settings.ts'
 
 /** Answer of `GET /config`. */
@@ -23,15 +24,13 @@ interface Server extends Config {
   api: ApiClient
 }
 
-/** `closed` before launch, `offline` when the server doesn't answer. */
-export const server = signal<Server | 'loading' | 'closed' | 'offline'>('loading')
+export const server = signal<Server | ServerProblem>('loading')
 
 export async function loadConfig(): Promise<void> {
   if (!api) {
     server.value = 'closed'
     return
   }
-  server.value = 'loading'
   try {
     server.value = { ...(await api.get<Config>('/config')), api }
   } catch {

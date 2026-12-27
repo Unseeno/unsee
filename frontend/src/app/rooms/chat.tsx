@@ -1,4 +1,4 @@
-import { useSignal } from '@preact/signals'
+import { signal, useSignal } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
 import { askModel, conversation, nameOf, prepareModel, readModels, type Exchange, type Model } from '../chat-desk.ts'
 import { sessionCredits } from '../credits-desk.ts'
@@ -8,6 +8,9 @@ import { Desk, MissingCredits, Problem, useAction } from '../parts.tsx'
 const TYPICAL_TOKENS = 800
 const MICROS_PER_CREDIT = 10_000
 
+/** Outlives a visit to the credits page. Never stored. */
+const question = signal('')
+
 export function ChatRoom() {
   return <Desk mine={<Conversation />} theirs={<ServerView />} />
 }
@@ -15,7 +18,6 @@ export function ChatRoom() {
 function Conversation() {
   const models = useSignal<Model[]>([])
   const model = useSignal('')
-  const question = useSignal('')
   const { isBusy, problem, run } = useAction()
   const end = useRef<HTMLDivElement>(null)
   const exchanges = conversation.value
@@ -33,7 +35,7 @@ function Conversation() {
 
   const send = () => {
     const text = question.value.trim()
-    if (!text || !model.value || isBusy.value) return
+    if (!text || !model.value || !canAsk || isBusy.value) return
     question.value = ''
     void run(async () => {
       try {
@@ -77,32 +79,29 @@ function Conversation() {
         <div ref={end} />
       </div>
       <Problem>{problem.value}</Problem>
-      {canAsk ? (
-        <form
-          onSubmit={(event) => {
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          send()
+        }}
+      >
+        <textarea
+          aria-label="Your question"
+          rows={2}
+          placeholder="Your question"
+          value={question.value}
+          onInput={({ currentTarget }) => (question.value = currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
             event.preventDefault()
             send()
           }}
-        >
-          <textarea
-            aria-label="Your question"
-            rows={2}
-            placeholder="Your question"
-            value={question.value}
-            onInput={({ currentTarget }) => (question.value = currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
-              event.preventDefault()
-              send()
-            }}
-          />
-          <button class="button" type="submit" disabled={isBusy.value || !question.value.trim()}>
-            Ask
-          </button>
-        </form>
-      ) : (
-        <MissingCredits cost={0}>Questions are paid with credits, so nobody needs your name.</MissingCredits>
-      )}
+        />
+        <button class="button" type="submit" disabled={!canAsk || isBusy.value || !question.value.trim()}>
+          Ask
+        </button>
+      </form>
+      {!canAsk && <MissingCredits cost={0}>Questions are paid with credits, so nobody needs your name. 100 credits cost $1.</MissingCredits>}
     </div>
   )
 }

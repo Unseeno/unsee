@@ -9,14 +9,16 @@ export class ApiError extends Error {
 
 export type ApiClient = ReturnType<typeof createApiClient>
 
-/** `ready` runs before every request that changes something on the server. */
-export function createApiClient(baseUrl: string, ready: () => Promise<void> = async () => {}) {
+/** `ready` runs before every request that changes something on the server. Reading gives up after `patience`, in milliseconds. */
+export function createApiClient(baseUrl: string, ready: () => Promise<void> = async () => {}, patience = 15_000) {
   async function request<T>(method: string, path: string, body?: unknown, bearer?: string): Promise<T> {
     let response: Response
     let answer: unknown
     try {
       response = await fetch(baseUrl + path, {
         method,
+        // A change may have been made although its answer is late, so only reading is cut short.
+        ...(method === 'GET' && { signal: AbortSignal.timeout(patience) }),
         headers: {
           ...(body !== undefined && { 'content-type': 'application/json' }),
           ...(bearer && { authorization: `Bearer ${bearer}` }),

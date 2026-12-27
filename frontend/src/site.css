@@ -1245,6 +1245,14 @@ main > .next {
   margin: 1.25rem 0 0;
 }
 
+.changelog h2 {
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
+}
+
+.changelog .date {
+  margin-top: 0.5rem;
+}
+
 .manual .lead {
   font-size: var(--copy);
 }

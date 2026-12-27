@@ -2,6 +2,17 @@
 
 What changed in Unseeno, newest first. Everything listed here is live on https://unseeno.com/.
 
+## v0.4.1: Fixes from a holder's review (27 December 2026)
+
+### New
+- This changelog has a page on the website.
+
+### Changed
+- You can write your question in the AI chat before you have credits. The price is next to it.
+
+### Fixed
+- While the app was still connecting, the trade room said that sending agents starts on launch day. It now says that it is connecting, and it tries again by itself when our server doesn't answer.
+
 ## v0.4: One-use wallets (27 December 2026)
 
 ### New

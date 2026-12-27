@@ -45,3 +45,16 @@ test('nothing is posted while the keys behind it are not safely stored', async (
   })
   await assert.rejects(careful.post('/anything', {}), { message: 'Disk is full' })
 })
+
+test('a server that takes the call but never answers counts as offline', async () => {
+  const silent = createServer((_, response) => void setTimeout(() => response.end('{}'), 1_000))
+  await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve))
+  const { port } = silent.address() as AddressInfo
+  try {
+    const impatient = createApiClient(`http://127.0.0.1:${port}`, undefined, 50)
+    await assert.rejects(impatient.get('/config'), { code: 'OFFLINE' })
+  } finally {
+    silent.closeAllConnections()
+    silent.close()
+  }
+})

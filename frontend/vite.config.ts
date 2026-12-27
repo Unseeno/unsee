@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
+import { renderChangelog } from './scripts/changelog.ts'
 
 const SITE = 'https://unseeno.com/'
-const PAGES = ['', 'agent/', 'blind-table/', 'chat/', 'wallet/', 'deals/', 'token/', 'explorer/', 'docs/', 'app/']
+const PAGES = ['', 'agent/', 'blind-table/', 'chat/', 'wallet/', 'deals/', 'token/', 'explorer/', 'docs/', 'changelog/', 'app/']
 
 /** Replaces `<!-- include name -->` with `src/partials/name.html` and marks the link to the current page. */
 function partials(): Plugin {
@@ -15,6 +16,21 @@ function partials(): Plugin {
         return html
           .replace(/<!-- include ([\w-]+) -->/g, (_, name) => readFileSync(`src/partials/${name}.html`, 'utf8').trim())
           .replaceAll(`<a href="${page}">`, `<a href="${page}" aria-current="page">`)
+      },
+    },
+  }
+}
+
+/** Fills the changelog page from the CHANGELOG.md that GitHub shows. */
+function changelog(): Plugin {
+  return {
+    name: 'changelog',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, { path }) {
+        if (!path.startsWith('/changelog/')) return html
+        const parts = renderChangelog(readFileSync('../CHANGELOG.md', 'utf8'))
+        return html.replace(/<!-- changelog (menu|intro|body) -->/g, (_, part: keyof typeof parts) => parts[part])
       },
     },
   }
@@ -72,7 +88,7 @@ function discovery(): Plugin {
 
 export default defineConfig({
   appType: 'mpa',
-  plugins: [partials(), discovery()],
+  plugins: [partials(), changelog(), discovery()],
   // The app shares code with the backend, and both must use the same copy of viem.
   resolve: { dedupe: ['viem'] },
   server: { fs: { allow: ['..'] } },
