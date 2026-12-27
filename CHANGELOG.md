@@ -2,7 +2,7 @@
 
 What changed in Unseeno, newest first. Everything listed here is live on https://unseeno.com/.
 
-## v0.4.1: Fixes from a holder's review (27 December 2026)
+## v0.4.1: Fixes from a holder’s review (27 December 2026)
 
 ### New
 - This changelog has a page on the website.
@@ -11,7 +11,8 @@ What changed in Unseeno, newest first. Everything listed here is live on https:/
 - You can write your question in the AI chat before you have credits. The price is next to it.
 
 ### Fixed
-- While the app was still connecting, the trade room said that sending agents starts on launch day. It now says that it is connecting, and it tries again by itself when our server doesn't answer.
+- While the app was still connecting, the trade room said that sending agents starts on launch day. It now says that it is connecting, and it tries again by itself when our server doesn’t answer.
+- Phones show our token’s whole address at the bottom of every page. It was cut off.
 
 ## v0.4: One-use wallets (27 December 2026)
 
@@ -48,7 +49,7 @@ What changed in Unseeno, newest first. Everything listed here is live on https:/
 
 ### Security
 - Messages in private deals are signed, and the app only opens deals that their seller signed.
-- Coins are tested with the same kind of order that missions use, which catches more coins that can't be sold again.
+- Coins are tested with the same kind of order that missions use, which catches more coins that can’t be sold again.
 - Coins that copy our name are kept off the coin list, disguised spellings included.
 
 ## v0.1: Launch (27 December 2026)

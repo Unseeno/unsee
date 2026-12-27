@@ -27,6 +27,7 @@ Black on Ink and Ink on Black both reach a contrast above 4.5:1.
 - **Creature** (`src/creature/`): one shader, drawn into every `canvas.creature`. `data-rising` starts as a puddle and stands up, `data-hiding` pulls the hat over its eyes, `data-melted` leaves the hat. The pictures `public/creature*.webp` replace it without WebGL. Render them again when the shader changes.
 - **Coins** (`src/audience.ts`): coins turn around and stare at the pointer. The blue one with the hat never does.
 - **Offer cards**: left the problem in white, right the answer in blue. They stack like dealt cards on screens of at least 64rem by 44rem.
+- **Changelog**: built from `CHANGELOG.md`. The next version is a blue slab with sealed lines, because only we know it; the latest release is printed in white.
 - **Step cards**: numbered, because the steps happen in that order.
 - **Who sees what**: a table of filled cells. On phones each row becomes a block.
 

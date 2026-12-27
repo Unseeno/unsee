@@ -1202,6 +1202,139 @@ main > .next {
   color: var(--blotter);
 }
 
+/* Changelog: the next version is private, so it is blue and sealed. Releases are public, and the latest one is printed in white. */
+
+.versions {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 0.25rem 1.75rem;
+  font: 400 clamp(1.75rem, 3vw, 2.75rem) / 1.3 var(--display);
+}
+
+.versions a {
+  text-decoration: none;
+}
+
+.versions a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+}
+
+.changelog .opening {
+  grid-template-columns: 1fr minmax(0, 38rem);
+}
+
+.changelog .opening h1 {
+  grid-column: 1 / -1;
+}
+
+.changelog .pitch {
+  grid-area: auto;
+}
+
+main > .upcoming {
+  padding-top: clamp(1rem, 3vw, 3rem);
+}
+
+/* The creature sits on the edge of the slab and doesn't look. */
+.upcoming .creature {
+  position: relative;
+  display: block;
+  width: min(30rem, 78vw);
+  margin: 0 4vw -3.2% auto;
+}
+
+.slab {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 4vw;
+  padding: clamp(1.75rem, 4vw, 4rem);
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--black);
+}
+
+.slab > p:not([aria-hidden]) {
+  align-self: end;
+  font-size: var(--copy);
+}
+
+.sealed-lines {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: clamp(0.5rem, 1vw, 1rem);
+  margin-top: clamp(1rem, 2vw, 2rem);
+}
+
+.sealed-lines i {
+  flex: 1 1 22%;
+  height: clamp(1.75rem, 4.5vw, 4.5rem);
+  background: var(--black);
+}
+
+.sealed-lines i:nth-child(3n + 2) {
+  flex-basis: 38%;
+}
+
+.sealed-lines i:last-child {
+  flex: 0 1 30%;
+}
+
+main > .release {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 1rem 4vw;
+}
+
+.release .number {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+  font: 400 clamp(6rem, 19vw, 21rem) / 0.92 var(--display);
+  text-decoration: none;
+}
+
+.release .date {
+  margin-top: 0.75rem;
+}
+
+.notes > p:not(.date) {
+  margin-top: 1.5rem;
+  font-size: var(--copy);
+}
+
+.changes {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 0.75rem 1.5rem;
+  margin-top: 2.5rem;
+}
+
+.changes h3 {
+  font-size: 1.625rem;
+}
+
+.notes ul {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.notes > ul {
+  margin-top: 2.5rem;
+}
+
+.upcoming + .release {
+  margin: var(--room) var(--gutter) 0;
+  padding: clamp(1.75rem, 4vw, 4rem);
+  border-radius: 12px;
+  background: var(--print);
+  color: var(--black);
+}
+
 /* Docs */
 
 .docs {
@@ -1243,14 +1376,6 @@ main > .next {
 
 .manual :is(p, ul, ol, table) {
   margin: 1.25rem 0 0;
-}
-
-.changelog h2 {
-  font-size: clamp(1.75rem, 3vw, 2.75rem);
-}
-
-.changelog .date {
-  margin-top: 0.5rem;
 }
 
 .manual .lead {
@@ -1320,6 +1445,10 @@ footer p:last-child {
   justify-self: start;
 }
 
+footer .full-address {
+  overflow-wrap: anywhere;
+}
+
 /* Tablets and phones */
 
 @media (max-width: 68rem) {
@@ -1387,6 +1516,9 @@ footer p:last-child {
   .mission,
   .token,
   .limits,
+  .slab,
+  .changelog .opening,
+  main > .release,
   .docs {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1526,6 +1658,10 @@ footer p:last-child {
 }
 
 @media (max-width: 30rem) {
+  .changes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .crowd p {
     font-size: 1rem;
     line-height: 1.3;

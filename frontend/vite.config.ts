@@ -30,7 +30,7 @@ function changelog(): Plugin {
       handler(html, { path }) {
         if (!path.startsWith('/changelog/')) return html
         const parts = renderChangelog(readFileSync('../CHANGELOG.md', 'utf8'))
-        return html.replace(/<!-- changelog (menu|intro|body) -->/g, (_, part: keyof typeof parts) => parts[part])
+        return html.replace(/<!-- changelog (menu|releases) -->/g, (_, part: keyof typeof parts) => parts[part])
       },
     },
   }

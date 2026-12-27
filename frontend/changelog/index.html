@@ -8,15 +8,29 @@
   <body>
     <!-- include masthead -->
 
-    <main id="main" class="docs changelog">
-      <nav class="contents" aria-label="Versions">
-        <!-- changelog menu -->
-      </nav>
-      <article class="manual">
-        <h1>Changelog</h1>
-        <!-- changelog intro -->
-        <!-- changelog body -->
-      </article>
+    <main id="main" class="changelog">
+      <section class="opening">
+        <h1 style="--fit: 11.2"><span>We hide your moves.</span> <span>Not ours.</span></h1>
+        <nav class="versions" aria-label="Versions">
+          <!-- changelog menu -->
+        </nav>
+        <div class="pitch">
+          <p>Every version of Unseeno, newest first: what is new, what changed, and what was broken before we fixed it.</p>
+        </div>
+      </section>
+
+      <section class="upcoming">
+        <canvas class="creature" id="keeper" data-hiding aria-hidden="true"></canvas>
+        <div class="slab">
+          <h2>Next one’s sealed</h2>
+          <p>We’re working on it. It shows up below once it’s live.</p>
+          <p class="sealed-lines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p>
+        </div>
+      </section>
+
+      <!-- changelog releases -->
+
+      <p class="next"><a href="/app/">Open the app</a></p>
     </main>
 
     <!-- include footer -->
