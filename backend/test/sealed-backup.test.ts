@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { generateSealKeys } from '../src/crypto/sealed-box.ts'
 import { openDatabase } from '../src/db.ts'
-import { openSealedBackup, saveSealed } from '../src/sealed-backup.ts'
+import { checkName, openSealedBackup, saveSealed } from '../src/sealed-backup.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'sealed-backup-'))
 after(() => rmSync(root, { recursive: true, force: true }))
@@ -49,8 +49,19 @@ test('a download that broke off does not replace a good backup', async () => {
   assert.deepEqual(readdirSync(folder), ['unseeno-20261227T1546.db.sealed'])
 })
 
-test('a file name from the server cannot leave the folder', async () => {
-  await assert.rejects(saveSealed(join(root, 'names'), '../unseeno-20261227T1546.db', databaseWith(4), keys.publicKey), /Unexpected backup name/)
+test('a name from the server is refused when it could run a command or leave the folder', () => {
+  const now = new Date('2026-12-27T16:00:00Z')
+  for (const name of ['../unseeno-20261227T1546.db', 'unseeno-20261227T1546.db; id', '$(id).db', '']) {
+    assert.throws(() => checkName(name, now), /Unexpected backup name/)
+  }
+  assert.equal(checkName('unseeno-20261227T1546.db', now), 'unseeno-20261227T1546.db')
+})
+
+test('a name from the future is refused, because it would push out the real backups', () => {
+  const now = new Date('2026-12-27T16:00:00Z')
+  assert.throws(() => checkName('unseeno-20991231T0000.db', now), /from the future/)
+  assert.throws(() => checkName('unseeno-20269999T9999.db', now), /Unexpected backup name/)
+  assert.equal(checkName('unseeno-20261227T1610.db', now), 'unseeno-20261227T1610.db')
 })
 
 test('only the last two sealed backups stay', async () => {

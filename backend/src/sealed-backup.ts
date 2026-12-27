@@ -4,11 +4,20 @@ import { bytesToHex, hexToBytes, type Hex } from 'viem'
 import { keepNewest } from './backup.ts'
 import { openSealed, seal, type SealKeys } from './crypto/sealed-box.ts'
 
-const NAME = /^unseeno-\d{8}T\d{4}\.db$/
+const NAME = /^unseeno-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)\.db$/
+/** How far the two computers' clocks may differ. */
+const CLOCK_TOLERANCE_MS = 3_600_000
 
-/** Encrypts a backup and saves it outside the server. The database itself never touches this disk. Returns the file. */
+/** The server is not trusted with the name. It ends up in a command and a path, and decides which backups are the newest. */
+export function checkName(name: string, now: Date): string {
+  const madeAt = Date.parse(name.replace(NAME, '$1-$2-$3T$4:$5Z'))
+  if (!NAME.test(name) || Number.isNaN(madeAt)) throw new Error(`Unexpected backup name: ${name}`)
+  if (madeAt > now.getTime() + CLOCK_TOLERANCE_MS) throw new Error(`${name} is from the future`)
+  return name
+}
+
+/** Encrypts a backup and saves it outside the server, under a name that `checkName` let through. The database itself never touches this disk. Returns the file. */
 export async function saveSealed(folder: string, name: string, database: Uint8Array, publicKey: Hex): Promise<string> {
-  if (!NAME.test(name)) throw new Error(`Unexpected backup name: ${name}`)
   if (!isWholeDatabase(database)) throw new Error(`${name} is not a whole database`)
   mkdirSync(folder, { recursive: true })
   const file = join(folder, `${name}.sealed`)

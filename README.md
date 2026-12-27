@@ -73,7 +73,7 @@ Every six hours the API copies all credits into `/opt/unseeno/data/backups` and 
 
 Another computer can keep encrypted copies outside the server. Put `BACKUP_SERVER`, `BACKUP_SSH_KEY`, `BACKUP_FOLDER` and `BACKUP_KEYS` in `backend/secrets/live/backup.env`, then run these in `backend/` with `node --env-file=secrets/live/backup.env scripts/off-server-backup.ts`:
 
-- `keys` creates the key pair once. Without it, nobody can open the copies.
+- `keys` creates the key pair once, and prints the `BACKUP_PUBLIC_KEY` line to add to `backup.env`. Without the file at `BACKUP_KEYS`, nobody can open the copies. Only `open` needs it, so it can be kept somewhere else.
 - `fetch` downloads and encrypts the newest copy, keeps the last two, and writes the result to `last-run.txt`. Schedule it every hour.
 - `open <file> <to>` decrypts a copy.
 
