@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { Address } from 'viem'
 import { test } from 'node:test'
-import { isHeld, joinFindings, judgeMoney, judgeTransfer } from '../src/app/stranger.ts'
+import { isHeld, joinFindings, needsTest, judgeMoney, judgeTransfer } from '../src/app/stranger.ts'
 
 const A = '0x00000000000000000000000000000000000000A1'
 const B = '0x00000000000000000000000000000000000000b2'
@@ -98,4 +98,14 @@ test('what the bridge hides on Ink is known from the chain before it', () => {
 
 test('payments that nobody could follow hold the buy', () => {
   assert.equal(isHeld({ findings: judgeMoney(A, [{ isUnseen: true }], world) }), true)
+})
+
+test('a buy is tested again right before it leaves, unless its owner has accepted what was found', () => {
+  const findings = [{ isTrace: false, text: 'a' }]
+  assert.equal(needsTest({}), true)
+  assert.equal(needsTest({ findings }), true)
+  assert.equal(needsTest({ findings, isAccepted: true }), false)
+  assert.equal(needsTest({ isAccepted: true }), true)
+  // Nothing new comes to light about a buy that already waits for its owner.
+  assert.equal(needsTest({ findings: [{ isTrace: true, text: 'b' }] }), false)
 })

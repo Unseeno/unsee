@@ -13,20 +13,22 @@ interface Payment {
   amount: bigint
   /** Missing when a contract paid. */
   by?: Address
+  isWrapped?: true
 }
 
 /** A chain where `EXCHANGE` sends 900 transactions a day, and everyone else one in ten days. The wallet spends all it has in every move. */
 function ledgerOf(payments: Payment[], { head = 3_000_000, moves = [] as number[] } = {}): Ledger & { reads: number } {
-  const etherAt = async (_: string, block: bigint) => {
+  const heldAt = (wrapped: boolean) => async (_: string, block: bigint) => {
     ledger.reads++
     const lastMove = Math.max(-1, ...moves.filter((move) => move <= block))
-    return payments.filter((payment) => payment.block <= block && payment.block > lastMove).reduce((sum, { amount }) => sum + amount, 0n)
+    const there = payments.filter((payment) => !!payment.isWrapped === wrapped && payment.block <= block && payment.block > lastMove)
+    return there.reduce((sum, { amount }) => sum + amount, 0n)
   }
   const ledger = {
     reads: 0,
     head: async () => BigInt(head),
-    etherAt,
-    balanceAt: etherAt,
+    etherAt: heldAt(false),
+    wrappedAt: heldAt(true),
     sentBy: async (address: string, block: bigint) => {
       ledger.reads++
       if (address === WALLET) return moves.filter((move) => move <= block).length
@@ -58,6 +60,11 @@ test('money that comes in after the wallet moved is followed as well', async () 
   const reads = ledgerOf(payments, { moves: [2_600_000] })
   assert.deepEqual(await addressesOf(reads), [EXCHANGE, FRIEND])
   assert.ok(reads.reads < 600, `${reads.reads} reads`)
+})
+
+test('WETH that comes in after the wallet moved is followed too', async () => {
+  const payments = [{ block: 2_500_000, amount: 5n, by: EXCHANGE }, { block: 2_700_000, amount: 3n, by: FRIEND, isWrapped: true as const }]
+  assert.deepEqual(await addressesOf(ledgerOf(payments, { moves: [2_600_000] })), [EXCHANGE, FRIEND])
 })
 
 test('a payment in the same block as a move isn’t missed', async () => {

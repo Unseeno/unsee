@@ -11,7 +11,7 @@ import { amountFrom, departureOf, momentsFor, pauseUntil, splitAmount, spreadOut
 import { SMALL_TRADE, totalOf, type MissionDraft } from './order.ts'
 import { cancelSwaps } from './seaport.ts'
 import { testWallet } from './stranger-test.ts'
-import { isHeld } from './stranger.ts'
+import { isHeld, needsTest } from './stranger.ts'
 import { ETH, WETH, type Token } from './tokens.ts'
 import { describeMission } from './trade/mission-text.ts'
 import { addFreshWallets, explain } from './wallet.ts'
@@ -52,7 +52,8 @@ export async function sendFundedBuys(): Promise<void> {
   for (const buy of waiting) {
     const { wallet, draft } = buy
     if (failures.value[wallet] || stillToSend(totalOf(draft), received.value[wallet]!) > 0n) continue
-    const examined = await examine(buy)
+    // Without a pause it leaves now, and that tests it.
+    const examined = buy.findings || buy.pause === 0 ? buy : await examine(buy)
     if (!examined || isHeld(examined)) continue
     const leavesAt = departureOf(buy, Date.now())
     change(wallet, { leavesAt })
@@ -87,7 +88,8 @@ async function bringOver(arrival: Arrival): Promise<void> {
   const buy = waitingBuys.value.find((other) => other.wallet === wallet)
   if (!buy) return
   try {
-    const crossing = isTestedOn(entry, buy.crossing) ? buy.crossing! : { from: entry.name, findings: await testWallet(wallet, entry) }
+    const isSettled = isTestedOn(entry, buy.crossing) && !needsTest({ ...buy.crossing, isAccepted: buy.isAccepted })
+    const crossing = isSettled ? buy.crossing! : { from: entry.name, findings: await testWallet(wallet, entry) }
     change(wallet, { crossing })
     if (!isHeld({ crossing, isAccepted: buy.isAccepted })) {
       const deposit = await carryOver(arrival)
@@ -103,9 +105,9 @@ function report(wallet: Address, problem: string): void {
   crossingProblems.value = { ...crossingProblems.value, [wallet]: problem }
 }
 
-/** Runs the Stranger Test on the money of a buy, once. Undefined when the node didn’t answer, and then the next look asks again. */
+/** Runs the Stranger Test on the money of a buy. Undefined when the node didn’t answer, and then the next look asks again. */
 async function examine(buy: WaitingBuy): Promise<WaitingBuy | undefined> {
-  if (buy.findings || buy.ready) return buy
+  if (buy.ready || !needsTest(buy)) return buy
   try {
     const findings = await testWallet(buy.wallet)
     change(buy.wallet, { findings })
@@ -149,8 +151,7 @@ export async function sendBuy(wallet: Address): Promise<void> {
     // Another tab may have sent it a moment ago.
     waitingBuys.update((current) => current)
     const buy = waitingBuys.value.find((other) => other.wallet === wallet)
-    // More money may have come in while a part let its pause pass.
-    const examined = buy && (await examine(buy.pause > 0 && !buy.isAccepted ? { ...buy, findings: undefined } : buy))
+    const examined = buy && (await examine(buy))
     if (!examined || isHeld(examined)) return
     leaving.value = wallet
     const { [wallet]: _, ...otherFailures } = failures.value

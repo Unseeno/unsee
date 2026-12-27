@@ -91,6 +91,11 @@ export function isHeld({ findings, crossing, isAccepted }: Examined): boolean {
   return !isAccepted && !!(findings ?? crossing?.findings)?.some(({ isTrace }) => isTrace)
 }
 
+/** Whether the money has to be looked at before it moves. An earlier look doesn't cover what came in since. */
+export function needsTest({ findings, isAccepted }: Examined): boolean {
+  return !findings || (!isAccepted && !isHeld({ findings }))
+}
+
 /** On Ink the bridge is the sender. The chain where the money came in says who it really was. */
 export function joinFindings(abroad: readonly Finding[], here: readonly Finding[]): Finding[] {
   return abroad.length > 0 ? [...abroad, ...here.filter(({ isUnclear }) => !isUnclear)] : [...here]

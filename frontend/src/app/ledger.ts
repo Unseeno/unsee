@@ -15,14 +15,8 @@ export function ledgerOf(nodes: readonly string[], weth: Address): Ledger {
   }
   return {
     head: () => client.getBlockNumber({ cacheTime: 0 }),
-    async balanceAt(address, blockNumber) {
-      const [ether, wrapped] = await Promise.all([
-        client.getBalance({ address, blockNumber }),
-        client.readContract({ address: weth, abi: erc20Abi, functionName: 'balanceOf', args: [address], blockNumber }),
-      ])
-      return ether + wrapped
-    },
     etherAt: (address, blockNumber) => client.getBalance({ address, blockNumber }),
+    wrappedAt: (address, blockNumber) => client.readContract({ address: weth, abi: erc20Abi, functionName: 'balanceOf', args: [address], blockNumber }),
     sentBy: (address, blockNumber) => client.getTransactionCount({ address, blockNumber }),
     async payersIn(blockNumber, to) {
       const [{ transactions }, transfers] = await Promise.all([
