@@ -4,7 +4,6 @@ import { JobStore } from './agent/jobs.ts'
 import { MindStore } from './agent/mind-store.ts'
 import { AttestationRelay, CHIP_MAKERS } from './ai/attestation-relay.ts'
 import { AiProxy } from './ai/proxy.ts'
-import { backUpCredits } from './backup.ts'
 import { createInkClient } from './chain/client.ts'
 import { readSqrtPrice } from './chain/pools.ts'
 import { listPairsOnDexScreener, PoolFinder } from './chain/pool-finder.ts'
@@ -22,7 +21,6 @@ import { DealStore } from './otc/deals.ts'
 import { repeat } from './repeat.ts'
 
 const CONFIRMATIONS = 5n
-const HOUR = 3_600_000
 
 const config = loadApiConfig(process.env)
 const { secrets, projectPool } = config
@@ -92,11 +90,10 @@ const api = createApi(
 )
 
 if (projectPool) repeat('Price sampling', 60_000, () => prices.sample())
-repeat('Expired data cleanup', HOUR, async () => {
+repeat('Expired data cleanup', 3_600_000, async () => {
   deals.deleteExpired()
   jobs.deleteExpired()
 })
-repeat('Backup of credits', 6 * HOUR, async () => void backUpCredits(config.DATABASE_FILE, new Date()))
 repeat('Erasure of deleted data', 60_000, async () => void purgeDeleted(db))
 
 serve({ fetch: api.fetch, hostname: config.HOST, port: config.PORT }, ({ port }) => console.log(`API listening on port ${port}`))
