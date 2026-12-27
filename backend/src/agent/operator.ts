@@ -4,10 +4,11 @@ import { BATCH_ACCOUNT } from '../chain/addresses.ts'
 import type { InkClient, InkWallet } from '../chain/client.ts'
 import type { NetworkFee } from '../chain/network-fee.ts'
 import type { Call } from '../chain/router.ts'
+import { priceGateAbi } from '../chain/price-gate.ts'
 import { seaportAbi } from '../chain/seaport.ts'
 
 /** Several times what a trade through a launchpad pool needs. Tokens and hooks can burn any gas they are given. */
-const MAX_TRADE_GAS = 2_000_000n
+export const MAX_TRADE_GAS = 2_000_000n
 /** A trade can need more gas than simulated when the pool moves in between. */
 const GAS_LIMIT_PERCENT = 130n
 /** The network asks for a balance that covers the highest price a transaction accepts, not the one it pays. */
@@ -100,7 +101,7 @@ function encodeBatch(calls: Call[]): Hex {
 function failureOf(data: Hex): string {
   if (size(data) < 4) return 'UnknownError'
   try {
-    const { errorName, args } = decodeErrorResult({ abi: [...batchAccountAbi, ...routerErrorsAbi, ...seaportAbi], data })
+    const { errorName, args } = decodeErrorResult({ abi: [...batchAccountAbi, ...routerErrorsAbi, ...seaportAbi, ...priceGateAbi], data })
     return errorName === 'ExecuteError' || errorName === 'ExecutionFailed' ? failureOf(args[1]) : errorName
   } catch {
     return slice(data, 0, 4)

@@ -36,7 +36,9 @@ export function readReceipt(text: string): TradeReceipt {
 }
 
 /** A file can come from anyone, also from someone who wants to blame us. */
-export function requireEngine({ operator, orders }: TradeReceipt, engine: Address): void {
+export function requireEngine({ operator, orders }: TradeReceipt, engine: Address, priceGate: Address | undefined): void {
   if (!isAddressEqual(operator, engine)) throw new Error('This receipt names another wallet than our engine’s, so it says nothing about us')
+  // Behind a contract of their own, anyone could settle an order and say it was us.
+  if (!orders.every(({ order: { gate } }) => !gate || (priceGate && isAddressEqual(gate.address, priceGate)))) throw new Error('This receipt names a contract that isn’t ours, so it says nothing about us')
   if (orders[0]!.trades.length === 0) throw new Error('This receipt holds a sale without the buy before it, and nothing in the signatures ties the two')
 }

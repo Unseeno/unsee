@@ -49,6 +49,7 @@ const api = createApi(
       issuerPublicKeys: issuer.publicKeys,
       enginePublicKey: config.ENGINE_PUBLIC_KEY,
       operator: config.OPERATOR_ADDRESS,
+      priceGate: config.PRICE_GATE_ADDRESS,
       protocolFeeBps: config.PROTOCOL_FEE_BPS,
       projectToken: projectPool?.currency1,
     },

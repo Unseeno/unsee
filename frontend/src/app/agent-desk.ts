@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals'
-import type { Address, Hex } from 'viem'
+import { zeroHash, type Address, type Hex } from 'viem'
 import type { DiaryPage } from '../../../backend/src/agent/mind-store.ts'
 import { pledge, type Pledge } from '../../../backend/src/agent/pledge.ts'
 import { serializeRule } from '../../../backend/src/agent/rule.ts'
@@ -14,12 +14,12 @@ import { generateSealKeys, openSealed, seal, type SealKeys } from '../../../back
 import { ApiError } from './api.ts'
 import { missions, session, type Check, type Mission } from './belongings.ts'
 import { chain, chainTime, readPrice, readToken } from './chain.ts'
-import { openServer } from './config.ts'
+import { openServer, priceGate } from './config.ts'
 import { refreshSession } from './credits-desk.ts'
 import { makeSpendable, remember } from './funds.ts'
 import { rangesOfChange } from './history.ts'
 import { isFinal, isFresh, reports, type MissionReport, type MissionStatus } from './mission-reports.ts'
-import { composeExit, composeMission, totalOf, type MissionDraft } from './order.ts'
+import { composeExit, composeMission, totalOf, type MissionDraft, guard } from './order.ts'
 import { cancelSwaps, readCounter, signSwap } from './seaport.ts'
 import { checkTrades } from './trade-check.ts'
 import { WETH, type Token } from './tokens.ts'
@@ -70,16 +70,21 @@ export interface ReadyMission {
 export async function prepareMission(draft: MissionDraft, { token, poolKey, price }: Target, account: Address, sentence: string, step: (text: string) => void): Promise<ReadyMission> {
   const { operator, enginePublicKey } = openServer()
   await refuseContractWallet(account)
-  const [counter, now, sentAfter, diaryKeys] = await Promise.all([readCounter(account), chainTime(), chain.getBlockNumber(), generateSealKeys()])
+  const [counter, now, sentAfter, diaryKeys] = await Promise.all([readCounter(account), chainTime(), chain.getBlockNumber({ cacheTime: 0 }), generateSealKeys()])
   const { decimals } = token
-  const rule = composeMission(draft, { account, poolKey, price, decimals, counter, now }, diaryKeys.publicKey)
-  const sale = draft.exit && pledge(composeExit(draft.exit, rule.order, decimals, draft.tolerancePercent), draft.exit)
+  const gate = draft.isGuarded ? priceGate() : undefined
+  if (draft.isGuarded && !gate) throw new Error('The contract that enforces prices isn’t available right now. Keep your price secret instead, or try again later')
+  const composed = composeMission(draft, { account, poolKey, price, decimals, counter, now }, diaryKeys.publicKey)
+  const rule = gate ? guard(composed, { address: gate, afterBlock: sentAfter, afterOrder: zeroHash }, decimals) : composed
+  const swap = toSwap(rule.order, operator)
+  const orderHash = hashSwap(swap)
+  const plainSale = draft.exit && pledge(composeExit(draft.exit, composed.order, decimals, draft.tolerancePercent), draft.exit)
+  const sale = gate && plainSale ? guard(plainSale, { address: gate, afterBlock: sentAfter, afterOrder: orderHash }, decimals) : plainSale
   const [spends, receives] = draft.side === 'buy' ? [WETH, token] : [token, WETH]
 
   await makeSpendable(spends, totalOf(draft), account, step)
   if (sale) await makeSpendable(token, sale.order.amountIn, account, step)
   step(sale ? 'Sign twice in your wallet: the buy, then the sell' : 'Sign in your wallet')
-  const swap = toSwap(rule.order, operator)
   const signature = await signSwap(swap)
   const saleSwap = sale && toSwap(sale.order, operator)
   const exit = sale && saleSwap && { ...sale, signature: await signSwap(saleSwap) }
@@ -89,7 +94,7 @@ export async function prepareMission(draft: MissionDraft, { token, poolKey, pric
     days: draft.days,
     mission: {
       sentence,
-      orderHash: hashSwap(swap),
+      orderHash,
       exitHash: saleSwap && hashSwap(saleSwap),
       swaps: saleSwap ? [swap, saleSwap] : [swap],
       sentAfter,

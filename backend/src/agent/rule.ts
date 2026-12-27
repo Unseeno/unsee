@@ -60,7 +60,7 @@ export const bytes32 = bytes.refine((value) => size(value) === 32)
 const uint = (bits: number) =>
   z
     .string()
-    .regex(/^\d{1,39}$/)
+    .regex(/^\d{1,78}$/)
     .transform(BigInt)
     .refine((value) => value < 2n ** BigInt(bits))
 const smallUint = (bits: number) =>
@@ -86,6 +86,9 @@ export const orderSchema = z
     deadline: uint(64),
     counter: uint(256),
     salt: bytes32,
+    gate: z
+      .strictObject({ address, sqrtPriceAtMost: uint(160), sqrtPriceAtLeast: uint(160), afterBlock: uint(64), afterOrder: bytes32, secret: bytes32 })
+      .optional(),
   })
   // Seaport refuses fractions that do not divide both amounts exactly, and payments of nothing.
   .refine(({ amountIn, minAmountOut, units }) => [amountIn, minAmountOut].every((amount) => amount > 0n && amount % BigInt(units) === 0n))
@@ -109,6 +112,7 @@ const ruleSchema: z.ZodType<AgentRule, unknown> = z
   .refine(({ order, runs, tableSeconds }) => runs === 1 || (order.units === runs && tableSeconds === 0))
   .refine(({ trigger, interval, tableSeconds }) => trigger.kind !== 'judgment' || (interval >= MIN_JUDGMENT_INTERVAL && tableSeconds === 0))
   .refine(({ order, exit }) => !exit || isRoundTrip(order, exit.order))
+  .refine(({ trigger, order }) => !order.gate || isPriceTrigger(trigger))
   // Otherwise someone could sign one condition, send another, and blame the engine for the difference.
   .refine((rule) => isPledged(rule) && (!rule.exit || isPledged(rule.exit)))
 

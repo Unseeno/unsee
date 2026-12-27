@@ -8,6 +8,7 @@ import { ink } from 'viem/chains'
 import type { PoolKey } from '../../src/chain/pools.ts'
 import { checkToken } from '../../src/chain/token-check.ts'
 import { startChain } from './chain.ts'
+import { deployPriceGate } from './price-gate.ts'
 import { createWorkspace } from './workspace.ts'
 
 const BACKEND = join(import.meta.dirname, '..', '..')
@@ -28,10 +29,12 @@ interface StackOptions {
   port?: number
   /** Receives 5 ETH each. */
   funded: Address[]
+  /** Also deploys the draft contract that enforces price conditions. */
+  hasPriceGate?: boolean
 }
 
 /** Starts both server processes on a local copy of Ink mainnet. */
-export async function startStack({ origin, port = 0, funded }: StackOptions) {
+export async function startStack({ origin, port = 0, funded, hasPriceGate = false }: StackOptions) {
   // Without the last flag anvil quotes 1 gwei, about 500 times what gas costs on Ink.
   const chain = await startChain(['--fork-url', 'https://rpc-gel.inkonchain.com', '--block-time', '1', '--disable-min-priority-fee'])
   const directory = createWorkspace('stack')
@@ -51,7 +54,8 @@ export async function startStack({ origin, port = 0, funded }: StackOptions) {
     await checkToken(patientClient, HKT_POOL)
     for (const address of [...funded, keys.OPERATOR_ADDRESS as Address]) await chain.testClient.setBalance({ address, value: parseEther('5') })
 
-    const environment = {
+    const priceGate = hasPriceGate ? await deployPriceGate(chain, keys.OPERATOR_ADDRESS as Address) : undefined
+    const environment: Record<string, string> = {
       ...keys,
       RPC_URL: chain.url,
       DATABASE_FILE: join(directory, 'stack.db'),
@@ -63,12 +67,13 @@ export async function startStack({ origin, port = 0, funded }: StackOptions) {
       // A new one, because the usual test accounts carry strangers' code on Ink.
       TREASURY_ADDRESS: privateKeyToAddress(generatePrivateKey()),
       PROJECT_POOL_KEY: JSON.stringify(HKT_POOL),
+      ...(priceGate && { PRICE_GATE_ADDRESS: priceGate }),
     }
     const [apiPort] = await Promise.all([
       startServer(processes, 'api-main', environment, /port (\d+)/),
       startServer(processes, 'engine-main', environment, /(running)/),
     ])
-    return { chain, api: `http://127.0.0.1:${apiPort}`, stop }
+    return { chain, priceGate, api: `http://127.0.0.1:${apiPort}`, stop }
   } catch (error) {
     await stop()
     throw error

@@ -33,8 +33,9 @@ export interface Activity {
 
 interface ActivityOptions {
   client: InkClient
-  /** Settles every mission. An order counts if it names this wallet and this wallet sent the transaction. */
+  /** Settles every mission. An order counts if it names this wallet or its gate, and this wallet sent the transaction. */
   operator: Address
+  priceGate?: Address | undefined
   historySeconds: number
 }
 
@@ -80,11 +81,12 @@ export class ActivityIndex {
   }
 
   async #read(from: number, to: number, genesisTime: number): Promise<void> {
-    const { client, operator } = this.#options
+    const { client, operator, priceGate } = this.#options
+    const zones = priceGate ? [operator, priceGate] : [operator]
     const logs = await client.getLogs({
       address: SEAPORT,
       event: getAbiItem({ abi: seaportAbi, name: 'OrderFulfilled' }),
-      args: { zone: operator },
+      args: { zone: zones },
       fromBlock: BigInt(from),
       toBlock: BigInt(to),
       strict: true,
@@ -95,7 +97,7 @@ export class ActivityIndex {
       // Anybody can name the operator in an order and settle it themselves.
       const settlements = isAddressEqual(sender, operator) ? settlementsIn(input) : []
       return settlements
-        .filter(({ settler }) => isAddressEqual(settler, operator))
+        .filter(({ settler }) => zones.some((zone) => isAddressEqual(settler, zone)))
         .map((settlement) => ({ hash, time: genesisTime + Number(blockNumber), wallet: settlement.offerer, ...tradeOf(settlement, events) }))
     })
     this.#trades.push(...trades.flat())

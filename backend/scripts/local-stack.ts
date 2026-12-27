@@ -2,6 +2,7 @@
  * Runs Unseeno on this computer, on a copy of Ink mainnet with free money, and tells the frontend where to find it.
  * The copy keeps Ink's chain id, so a transaction signed here could be replayed on the real chain. That is why the app
  * gets a wallet with a new key, which owns nothing on Ink.
+ * With --price-gate it also deploys the draft contract from contracts/ and offers it in the ticket.
  */
 import { spawn } from 'node:child_process'
 import { rmSync, writeFileSync } from 'node:fs'
@@ -20,7 +21,7 @@ const APP_ORIGIN = process.env.APP_ORIGIN ?? 'http://localhost:5173'
 
 const testKey = generatePrivateKey()
 const tester = privateKeyToAccount(testKey).address
-const stack = await startStack({ origin: APP_ORIGIN, port: API_PORT, funded: [tester] })
+const stack = await startStack({ origin: APP_ORIGIN, port: API_PORT, funded: [tester], hasPriceGate: process.argv.includes('--price-gate') })
 
 // Project tokens for paying, taken from the pool of the copy.
 const { chain } = stack
@@ -41,6 +42,7 @@ const settings = {
   VITE_MARKET_URL: `http://127.0.0.1:${MARKET_PORT}/market`,
   VITE_RPC_URL: chain.url,
   VITE_TEST_WALLET_KEY: testKey,
+  ...(stack.priceGate && { VITE_PRICE_GATE: stack.priceGate }),
 }
 writeFileSync(SETTINGS_FILE, Object.entries(settings).map(([name, value]) => `${name}=${value}\n`).join(''))
 console.log(`Ready. Start the app with "npm run dev" in frontend/ and open ${APP_ORIGIN}/app/`)

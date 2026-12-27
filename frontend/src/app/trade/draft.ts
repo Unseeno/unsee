@@ -20,6 +20,8 @@ export interface Draft {
   /** When a buy sells again, in percent above and below its price. Zero means never. */
   targetPercent: number
   floorPercent: number
+  /** Whether a contract enforces the prices it waits for, which shows them after the first trade. */
+  isGuarded: boolean
   /** How many wallets made for this buy share it. Zero means the current one pays. */
   newWallets: number
 }
@@ -38,6 +40,7 @@ export const draft = signal<Draft>({
   days: 7,
   targetPercent: 0,
   floorPercent: 0,
+  isGuarded: false,
   newWallets: 0,
 })
 
@@ -99,6 +102,7 @@ export function conditionOf({ when, brief }: Draft): Condition | undefined {
 export function missionOf(current: Draft, trigger: Condition, amount: bigint, price: bigint): MissionDraft {
   const { side, when, parts, runs, tolerancePercent, everyHours, tableMinutes, days } = current
   const isJudged = when === 'judged'
+  const exit = canSellAgain(current) ? exitFrom(triggerPriceOf(trigger, price), current.targetPercent, current.floorPercent) : undefined
   return {
     side,
     amount: isJudged ? amount / BigInt(parts) : amount,
@@ -108,8 +112,19 @@ export function missionOf(current: Draft, trigger: Condition, amount: bigint, pr
     everyHours,
     tableMinutes,
     days,
-    exit: canSellAgain(current) ? exitFrom(triggerPriceOf(trigger, price), current.targetPercent, current.floorPercent) : undefined,
+    exit,
+    isGuarded: current.isGuarded && waitsForPrice(current) && !isSplit(current),
   }
+}
+
+/** Whether anything in it depends on a price. */
+export function waitsForPrice(current: Draft): boolean {
+  return current.when === 'price' || (canSellAgain(current) && (current.targetPercent > 0 || current.floorPercent > 0))
+}
+
+/** Whether several new wallets share the buy. Equal prices in public would show that they belong together. */
+export function isSplit({ side, newWallets }: Draft): boolean {
+  return side === 'buy' && newWallets > 1
 }
 
 /** A repeated buy never ends at one price, so there is nothing to measure its profit from. */

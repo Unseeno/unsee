@@ -1,4 +1,4 @@
-import { encodeFunctionData, erc20Abi, zeroAddress, type Address } from 'viem'
+import { encodeFunctionData, erc20Abi, zeroAddress, type Address, type Hex } from 'viem'
 import { SEAPORT, UNIVERSAL_ROUTER, WETH } from '../chain/addresses.ts'
 import { wethAbi } from '../chain/abis.ts'
 import { portionOf, toSwap, type SignedOrder } from '../chain/agent-order.ts'
@@ -17,6 +17,8 @@ export interface Desk {
 /** A number of units of a signed order. */
 export interface Fill extends SignedOrder {
   units: number
+  /** Proves to the order's gate that its price was reached. */
+  evidence?: Hex | undefined
 }
 
 export interface PoolTerms {
@@ -111,9 +113,9 @@ export const feeOn = (amount: bigint, feeBps: number): bigint => (amount * BigIn
 
 const larger = (a: bigint, b: bigint): bigint => (a > b ? a : b)
 
-function settleCall({ order, units, signature }: Fill, operator: Address, recipient: Address): Call {
+function settleCall({ order, units, signature, evidence }: Fill, operator: Address, recipient: Address): Call {
   const fraction = { numerator: BigInt(units), denominator: BigInt(order.units) }
-  return { target: SEAPORT, value: 0n, data: encodeSettlement(toSwap(order, operator), signature, recipient, fraction) }
+  return { target: SEAPORT, value: 0n, data: encodeSettlement(toSwap(order, operator), signature, recipient, fraction, evidence) }
 }
 
 const payCall = (target: Address, value: bigint): Call => ({ target, value, data: '0x' })

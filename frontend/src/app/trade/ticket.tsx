@@ -6,7 +6,7 @@ import { MAX_BRIEF_LENGTH } from '../../../../backend/src/agent/rule.ts'
 import { isTrap } from '../../../../backend/src/market/trap-watch.ts'
 import { inspectToken, prepareMission, sendMission, updatePrice, type Target } from '../agent-desk.ts'
 import { exactAmount } from '../chain.ts'
-import { openServer, server } from '../config.ts'
+import { openServer, priceGate, server } from '../config.ts'
 import { sessionCredits } from '../credits-desk.ts'
 import { explain } from '../explain.ts'
 import { balanceOf, deskFunds, holdingOf, holdings, refreshDeskFunds, refreshHoldings, reservedOf, spendable, wrapFor } from '../funds.ts'
@@ -22,7 +22,7 @@ import { describeAmount, formatCap, formatChange, formatCredits, formatEthPrice,
 import { ConnectButton } from '../wallet-button.tsx'
 import { waitInNewWallets } from '../waiting-buys.ts'
 import { account } from '../wallet.ts'
-import { canSellAgain, change, changeWhen, conditionOf, currentPrice, distanceOf, draft, missionOf, pickDistance, pickPrice, startOver, waitsAt, type Draft, type When } from './draft.ts'
+import { canSellAgain, change, changeWhen, conditionOf, currentPrice, distanceOf, draft, isSplit, missionOf, pickDistance, pickPrice, startOver, waitsAt, waitsForPrice, type Draft, type When } from './draft.ts'
 import { Choice, PercentPick, Pick } from './fields.tsx'
 import { capAt, openAddress, openCoin } from './market.ts'
 import { describeMission, exitNote } from './mission-text.ts'
@@ -48,6 +48,7 @@ const TABLE_WAITS = [
   [360, 'Try the blind table for 6 hours'],
   [1_440, 'Try the blind table for a day'],
 ] as const
+const GUARDED_PRICES = 'After each trade: the price it waited for. The contract checks it in public.'
 const WARN_LOSS_BPS = 1_000
 const SECONDS_BETWEEN_PRICES = 5
 const SECONDS_BETWEEN_BALANCES = 5
@@ -58,7 +59,7 @@ export function Ticket() {
   const isOpen = typeof server.value === 'object'
   const { target, failure, inspectAgain } = useInspection(isOpen ? address : undefined)
   const { isBusy, problem, run } = useAction()
-  const { side, amount, when, brief, parts, tolerancePercent, runs, everyHours, tableMinutes, days, targetPercent, floorPercent, newWallets } = draft.value
+  const { side, amount, when, brief, parts, tolerancePercent, runs, everyHours, tableMinutes, days, targetPercent, floorPercent, isGuarded, newWallets } = draft.value
 
   const owner = account.value
   const coin = openCoin.value
@@ -167,6 +168,27 @@ export function Ticket() {
             <PercentPick value={floorPercent} choices={FLOORS} sign="−" onChange={(next) => change({ floorPercent: next })} />
           </label>
         </fieldset>
+      )}
+      {(priceGate() || isGuarded) && waitsForPrice(draft.value) && isSplit(draft.value) && (
+        <p class="hint">Your price stays secret. A contract would show the same price for each new wallet, and that would link them.</p>
+      )}
+      {(priceGate() || isGuarded) && waitsForPrice(draft.value) && !isSplit(draft.value) && (
+        <>
+          <Choice
+            label="Your price"
+            value={isGuarded ? 'enforced' : 'secret'}
+            options={[
+              ['secret', 'Secret price'],
+              ['enforced', 'Enforced price'],
+            ]}
+            onChange={(next) => change({ isGuarded: next === 'enforced' })}
+          />
+          <p class="hint">
+            {isGuarded
+              ? 'A contract refuses the trade until the pool has reached your price. Your first trade shows that price to everyone.'
+              : 'Only our engine knows your price. It could trade too early, and your receipt would prove it.'}
+          </p>
+        </>
       )}
       <p class="terms">
         <Pick label="Tolerance" value={tolerancePercent} choices={TOLERANCES} unit="% worse at most" onChange={(next) => change({ tolerancePercent: next })} />
@@ -404,8 +426,8 @@ async function propose(inspected: Target, ticket: Draft, condition: Condition, a
             'Your words, what the AI thinks of them, and that it waits at all.',
             'The AI runs in a locked chip. It gets your words and a price chart without a name, and never your address.',
           ]
-        : ['The price it waits for, and that it waits at all.']),
-      ...(mission.exit ? ['Where you take your profit and where you cut your loss.'] : []),
+        : [mission.isGuarded ? 'That it waits, and for which price, until it trades.' : 'The price it waits for, and that it waits at all.']),
+      ...(mission.exit ? [`Where you take your profit and where you cut your loss${mission.isGuarded ? ', until it sells' : ''}.`] : []),
       'The rule goes to our engine encrypted. The engine reads it, trades on it and erases it.',
       `${formatCredits(costOf(mission)!)}, paid by a session without a name.`,
     ],
@@ -415,13 +437,16 @@ async function propose(inspected: Target, ticket: Draft, condition: Condition, a
       ...(mission.exit && allowedSelling === 0n ? [`Now: you let Seaport move your ${token.symbol} as well. That hints at what you plan to buy.`] : []),
       `After ${isJudged ? 'each part' : 'a trade'}: your address swapped ${describeAmount(mission.amount, spends)} for ${receives.symbol} through Unseeno.`,
       ...(mission.exit ? [`After the sale: the ${token.symbol} swapped back.`] : []),
+      ...(mission.isGuarded ? [GUARDED_PRICES] : []),
     ],
     note: [
       `We take ${openServer().protocolFeeBps / 100}% of each trade and the network cost. The least you accept already counts both in.`,
       'Your money stays in your wallet until then. If you spend it elsewhere, the agent can’t trade.',
       isStretched && `Your other missions count on ${describeAmount(reserved, spends)} too, and you don’t have enough for all. Whichever trades first gets it, and the rest wait.`,
       (mission.trigger.kind === 'falls' || mission.trigger.kind === 'rises' || mission.exit) &&
-        'Seaport enforces that least amount. The moment is our engine’s to pick, so your condition is sealed into what you sign, and your browser checks every trade against it.',
+        (mission.isGuarded
+          ? 'Seaport enforces that least amount. Our contract enforces your price: it refuses the trade unless the pool reached it within the last minute.'
+          : 'Seaport enforces that least amount. The moment is our engine’s to pick, so your condition is sealed into what you sign, and your browser checks every trade against it.'),
       mission.exit && exitNote(mission, price),
     ]
       .filter(Boolean)
@@ -444,11 +469,12 @@ async function proposeFromNewWallets(inspected: Target, mission: MissionDraft, c
     hidden: [
       `That ${isSplit ? 'these wallets are' : 'this wallet is'} yours, as long as only an exchange ever sends money there.`,
       ...(isSplit ? ['How much you spend in total. The parts differ in size and trade at different times.'] : []),
-      'What you wait for. The rule goes to our engine encrypted.',
+      `What you wait for${mission.isGuarded ? ', until it trades' : ''}. The rule goes to our engine encrypted.`,
     ],
     visible: [
       'The exchange knows its withdrawals were yours.',
       `After ${isSplit ? 'each trade: a wallet' : 'the trade: a wallet'} without a past swapped its ETH for ${token.symbol}, with the amount.`,
+      ...(mission.isGuarded ? [GUARDED_PRICES] : []),
       ...(isSplit ? ['Our server can tell that the parts belong together. The chain doesn’t say so, but someone can still guess it from the coin and the timing.'] : []),
     ],
     note: [

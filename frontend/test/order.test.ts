@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { pledge } from '../../backend/src/agent/pledge.ts'
-import { parseEther, zeroAddress, type Address } from 'viem'
+import { parseEther, zeroAddress, zeroHash, type Address } from 'viem'
 import { parseRule, serializeRule } from '../../backend/src/agent/rule.ts'
 import { FINE_UNITS, type AgentOrder } from '../../backend/src/chain/agent-order.ts'
-import { composeExit, composeMission, conditionAt, deskLimit, exitFrom, isTiny, totalOf, type MissionDraft } from '../src/app/order.ts'
+import { composeExit, composeMission, conditionAt, deskLimit, exitFrom, guard, isTiny, totalOf, type MissionDraft } from '../src/app/order.ts'
 
 const TOKEN: Address = '0xcf010BA185Fd6ee6027b141e2C32614D673f8258'
 const NOW = 1_800_000_000
@@ -169,4 +169,20 @@ test('a trade the network fee could eat into counts as tiny, on either side', ()
   assert.equal(isTiny(draft({ amount: parseEther('0.0001') }), market.price, 18), false)
   assert.equal(isTiny(draft({ side: 'sell', amount: parseEther('0.05') }), market.price, 18), true)
   assert.equal(isTiny(draft({ side: 'sell', amount: parseEther('1') }), market.price, 18), false)
+})
+
+test('a guarded order keeps its terms and its pledge, and signs the price for the contract', () => {
+  const falls = draft({ trigger: { kind: 'falls', price: parseEther('0.001') } })
+  const plain = composeMission(falls, market, DIARY_KEY)
+  const terms = { address: TOKEN, afterBlock: 7n, afterOrder: zeroHash } as const
+  const guarded = guard(plain, terms, 18)
+  const { gate, ...rest } = guarded.order
+  assert.deepEqual({ ...guarded, order: rest }, plain)
+  assert.deepEqual([gate!.address, gate!.afterBlock, gate!.afterOrder], [TOKEN, 7n, zeroHash])
+  assert.ok(gate!.sqrtPriceAtLeast > 0n)
+  assert.notEqual(guard(plain, terms, 18).order.gate!.secret, gate!.secret)
+  assert.ok(parseRule(serializeRule({ ...guarded, signature: '0xab' })))
+
+  const now = composeMission(draft({ trigger: { kind: 'now' } }), market, DIARY_KEY)
+  assert.equal(guard(now, terms, 18), now)
 })

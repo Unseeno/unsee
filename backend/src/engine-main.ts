@@ -1,3 +1,4 @@
+import { isAddressEqual } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { AgentEngine } from './agent/engine.ts'
 import { JobStore } from './agent/jobs.ts'
@@ -8,6 +9,7 @@ import { Operator } from './agent/operator.ts'
 import { Thinker } from './agent/thinker.ts'
 import { createInkClient, createInkWallet } from './chain/client.ts'
 import { networkFeeOn } from './chain/network-fee.ts'
+import { priceGateAbi } from './chain/price-gate.ts'
 import { loadEngineConfig } from './config.ts'
 import { openDatabase } from './db.ts'
 import { repeat } from './repeat.ts'
@@ -36,12 +38,17 @@ const engine = new AgentEngine({
   thinker,
   keys,
   poolManager: config.POOL_MANAGER_ADDRESS,
+  priceGate: config.PRICE_GATE_ADDRESS,
   client,
   operator,
   treasury: config.TREASURY_ADDRESS,
   feeBps: config.PROTOCOL_FEE_BPS,
 })
 
+if (config.PRICE_GATE_ADDRESS) {
+  const servedWallet = await client.readContract({ address: config.PRICE_GATE_ADDRESS, abi: priceGateAbi, functionName: 'OPERATOR' })
+  if (!isAddressEqual(servedWallet, operator.address)) throw new Error('PRICE_GATE_ADDRESS serves another wallet than this engine')
+}
 await operator.prepare()
 repeat('Agent engine', config.ENGINE_INTERVAL_MS, () => engine.tick())
 console.log('Engine running')

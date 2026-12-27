@@ -27,14 +27,16 @@ export function poolIdOf({ currency0, currency1, fee, tickSpacing, hooks }: Pool
   )
 }
 
+/** Where the PoolManager keeps a pool's price. */
+export const priceSlotOf = (poolId: Hex): Hex => keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint256' }], [poolId, POOLS_SLOT]))
+
 /** Uniswap's Q64.96 square root of the price: currency1 per currency0, both in raw units. */
 export async function readSqrtPrice(client: ContractReader, poolManager: Address, poolId: Hex, blockNumber?: bigint): Promise<bigint> {
-  const slot = keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint256' }], [poolId, POOLS_SLOT]))
   const word = await client.readContract({
     address: poolManager,
     abi: poolManagerAbi,
     functionName: 'extsload',
-    args: [slot],
+    args: [priceSlotOf(poolId)],
     ...(blockNumber !== undefined && { blockNumber }),
   })
   const sqrtPrice = hexToBigInt(word) & SQRT_PRICE_MASK

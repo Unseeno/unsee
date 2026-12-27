@@ -41,7 +41,7 @@ function link(text: string, url: string): HTMLAnchorElement {
 
 async function judge(text: string): Promise<{ text: string; links: HTMLAnchorElement[]; isBroken: boolean }> {
   // Most visitors never need this part.
-  const [{ readReceipt, requireEngine }, { checkTrades }, { ENGINE_WALLET, EXPLORER_URL }, { conditionText, proofText }, { isPriceTrigger }] = await Promise.all([
+  const [{ readReceipt, requireEngine }, { checkTrades }, { ENGINE_WALLET, EXPLORER_URL, PRICE_GATE }, { conditionText, proofText }, { isPriceTrigger }] = await Promise.all([
     import('./app/trade-receipt.ts'),
     import('./app/trade-check.ts'),
     import('./app/settings.ts'),
@@ -49,7 +49,7 @@ async function judge(text: string): Promise<{ text: string; links: HTMLAnchorEle
     import('../../backend/src/agent/rule.ts'),
   ])
   const receipt = readReceipt(text)
-  requireEngine(receipt, ENGINE_WALLET)
+  requireEngine(receipt, ENGINE_WALLET, PRICE_GATE)
   const proof = await checkTrades(receipt)
   const conditions = receipt.orders.flatMap(({ trigger, order }) => (isPriceTrigger(trigger) ? `${order.zeroForOne ? 'buy' : 'sell'} ${conditionText(trigger)}` : []))
   const trades = receipt.orders.flatMap((order) => order.trades)

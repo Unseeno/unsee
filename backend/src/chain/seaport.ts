@@ -29,7 +29,7 @@ export const seaportAbi = parseAbi([
   'error InvalidRestrictedOrder(bytes32 orderHash)',
 ])
 
-/** Order types in Seaport. A restricted order can only be settled by its zone, which here is a plain account. */
+/** Order types in Seaport. A restricted order can only be settled by its zone, or with its consent if that is a contract. */
 const FULL_OPEN = 0
 const FULL_RESTRICTED = 2
 const PARTIAL_RESTRICTED = 3
@@ -44,8 +44,10 @@ interface Payment {
 /** One account's signed offer to give one token for others. */
 export interface Swap {
   offerer: Address
-  /** The only account that may settle this. Anyone who has the signature may if this is the zero address. */
+  /** The only account that may settle this, or a contract that decides who may. Anyone who has the signature may if this is the zero address. */
   settler: Address
+  /** A hash that a settling contract holds the settlement against. */
+  terms?: Hex
   gives: { token: Address; amount: bigint }
   wants: Payment[]
   /** Lets the settler take it in several fractions. */
@@ -100,7 +102,7 @@ export function componentsOf(swap: Swap) {
     orderType: orderTypeOf(swap),
     startTime: 0n,
     endTime: swap.deadline,
-    zoneHash: zeroHash,
+    zoneHash: swap.terms ?? zeroHash,
     salt: BigInt(swap.salt),
     conduitKey: zeroHash,
     counter: swap.counter,
@@ -119,14 +121,14 @@ export function swapTypedData(swap: Swap) {
 /** The name of the order at Seaport. The signature covers more than this, so it is not the hash that gets signed. */
 export const hashSwap = (swap: Swap): Hex => hashStruct({ data: componentsOf(swap), primaryType: 'OrderComponents', types: orderTypes })
 
-/** Calldata that settles a fraction of the swap. Seaport refuses fractions that do not divide every amount exactly. */
-export function encodeSettlement(swap: Swap, signature: Hex, recipient: Address, fraction = WHOLE): Hex {
+/** Calldata that settles a fraction of the swap. `evidence` is for a settling contract. Seaport refuses fractions that do not divide every amount exactly. */
+export function encodeSettlement(swap: Swap, signature: Hex, recipient: Address, fraction = WHOLE, evidence: Hex = '0x'): Hex {
   const { counter: _, ...parameters } = componentsOf(swap)
   const order = {
     parameters: { ...parameters, totalOriginalConsiderationItems: BigInt(swap.wants.length) },
     ...fraction,
     signature,
-    extraData: '0x' as const,
+    extraData: evidence,
   }
   return encodeFunctionData({ abi: seaportAbi, functionName: 'fulfillAdvancedOrder', args: [order, [], zeroHash, recipient] })
 }

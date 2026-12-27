@@ -8,6 +8,7 @@ import { encodeSettlement, type Swap } from '../src/chain/seaport.ts'
 import { ActivityIndex } from '../src/market/activity.ts'
 
 const OPERATOR: Address = '0x00000000000000000000000000000000000000f1'
+const GATE: Address = '0x00000000000000000000000000000000000000f2'
 const COIN = getAddress('0x00000000000000000000000000000000000000c1')
 const ALICE: Address = '0x00000000000000000000000000000000000a11ce'
 const HEAD_TIME = 1_790_000_000
@@ -16,6 +17,8 @@ const DAY = 86_400
 interface FakeTrade {
   block: number
   user?: Address
+  /** The zone of the order, if it isn't the engine. */
+  settler?: Address
   /** Who sent the transaction. The engine, unless somebody imitates it. */
   sender?: Address
   gives: [Address, bigint]
@@ -28,10 +31,10 @@ interface FakeTrade {
   isStray?: boolean
 }
 
-function inputOf({ user = ALICE, gives, gets, fraction = [1n, 1n], isStray }: FakeTrade): Hex {
+function inputOf({ user = ALICE, settler = OPERATOR, gives, gets, fraction = [1n, 1n], isStray }: FakeTrade): Hex {
   const swap: Swap = {
     offerer: user,
-    settler: OPERATOR,
+    settler,
     gives: { token: gives[0], amount: gives[1] },
     wants: [{ token: gets[0], amount: gets[1], recipient: user }],
     isDivisible: true,
@@ -45,7 +48,7 @@ function inputOf({ user = ALICE, gives, gets, fraction = [1n, 1n], isStray }: Fa
 }
 
 function chainWith(trades: FakeTrade[], head = 5_000_000) {
-  const chain = { head, isDown: false, queries: [] as { from: number; to: number; zone: Address }[] }
+  const chain = { head, isDown: false, queries: [] as { from: number; to: number; zone: Address[] }[] }
   const client = {
     getBlock: async () => ({ number: BigInt(chain.head), timestamp: BigInt(HEAD_TIME + chain.head - head) }),
     getTransaction: async ({ hash }: { hash: Hex }) => {
@@ -63,7 +66,7 @@ function chainWith(trades: FakeTrade[], head = 5_000_000) {
       const roundTrip = [paid(user, 5_000n), paid(OPERATOR, 5_000n, gets[0], user)]
       return { logs: [paid(user, minimum), paid(user, bonus), paid(OPERATOR, 1_000n), paid(user, 1_000n, OPERATOR), ...roundTrip] }
     },
-    getLogs: async ({ args, fromBlock, toBlock }: { args: { zone: Address }; fromBlock: bigint; toBlock: bigint }) => {
+    getLogs: async ({ args, fromBlock, toBlock }: { args: { zone: Address[] }; fromBlock: bigint; toBlock: bigint }) => {
       if (chain.isDown) throw new Error('RPC is down')
       chain.queries.push({ from: Number(fromBlock), to: Number(toBlock), zone: args.zone })
       return trades
@@ -94,7 +97,7 @@ test('adds up what the engine settled, newest first and without wallets', async 
       { hash: hashOf(4_999_000), time: HEAD_TIME - 1_000, side: 'buy', token: COIN, amount: '100', eth: 0.5 },
     ],
   })
-  assert.ok(chain.queries.every(({ zone, from, to }) => zone === OPERATOR && to - from < 10_000))
+  assert.ok(chain.queries.every(({ zone, from, to }) => zone.join() === OPERATOR && to - from < 10_000))
 })
 
 test('ignores orders that only name the engine but were settled by somebody else', async () => {
@@ -145,4 +148,17 @@ test('forgets trades that are older than the window', async () => {
   chain.head += 3 * DAY
   await index.sync()
   assert.deepEqual([index.view()!.trades, index.view()!.recent], [0, []])
+})
+
+test('counts orders behind our price gate, but not behind any other contract', async () => {
+  const gives: [Address, bigint] = [WETH, parseEther('1')]
+  const trades: FakeTrade[] = [
+    { block: 4_999_000, settler: GATE, gives, gets: [COIN, 100n] },
+    { block: 4_999_001, settler: ALICE, gives, gets: [COIN, 100n] },
+  ]
+  const { chain, client } = chainWith(trades)
+  const index = new ActivityIndex({ client, operator: OPERATOR, priceGate: GATE, historySeconds: 2 * DAY })
+  await index.sync()
+  assert.equal(index.view()!.trades, 1)
+  assert.deepEqual(chain.queries[0]!.zone, [OPERATOR, GATE])
 })

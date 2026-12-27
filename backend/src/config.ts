@@ -12,6 +12,8 @@ const sharedSettings = z.object({
   POOL_MANAGER_ADDRESS: address.default(POOL_MANAGER),
   /** Receives fees and payments. */
   TREASURY_ADDRESS: address,
+  /** The contract that enforces price conditions. Nobody can choose it while this is empty. */
+  PRICE_GATE_ADDRESS: optional(address),
   PROTOCOL_FEE_BPS: z.coerce.number().int().min(0).max(50).default(50),
 })
 
@@ -56,6 +58,7 @@ const marketSettings = z.object({
   GROK_API_KEY: optional(z.string()),
   /** Its trades are the ones on the explorer page, which stays empty without it. */
   OPERATOR_ADDRESS: optional(address),
+  PRICE_GATE_ADDRESS: optional(address),
 })
 
 const engineSettings = sharedSettings.extend({

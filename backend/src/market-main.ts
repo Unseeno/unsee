@@ -74,6 +74,7 @@ const activity =
     : new ActivityIndex({
         client,
         operator: config.OPERATOR_ADDRESS,
+        priceGate: config.PRICE_GATE_ADDRESS,
         historySeconds: ACTIVITY_DAYS * SECONDS_PER_DAY,
       })
 

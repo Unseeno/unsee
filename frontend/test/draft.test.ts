@@ -22,3 +22,12 @@ test('an AI splits the amount into its parts', () => {
   const mission = missionOf(draft.value, conditionOf(draft.value)!, parseEther('0.1'), parseEther('0.001'))
   assert.deepEqual([mission.amount, mission.runs, mission.trigger], [parseEther('0.025'), 4, { kind: 'judged', brief: 'Buy the dip.' }])
 })
+
+test('a buy split over new wallets never publishes its price, because equal prices would link them', () => {
+  const guarded = { ...draft.value, side: 'buy', when: 'price', isGuarded: true } as const
+  const isGuarded = (current: typeof draft.value) => missionOf(current, { kind: 'falls', price: 5n }, 10n, 9n).isGuarded
+  assert.equal(isGuarded({ ...guarded, newWallets: 0 }), true)
+  assert.equal(isGuarded({ ...guarded, newWallets: 1 }), true)
+  assert.equal(isGuarded({ ...guarded, newWallets: 2 }), false)
+  assert.equal(isGuarded({ ...guarded, side: 'sell', newWallets: 2 }), true, 'a sale comes from one wallet')
+})

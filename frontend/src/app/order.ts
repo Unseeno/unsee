@@ -1,8 +1,9 @@
 import { bytesToHex, parseEther, type Address, type Hex } from 'viem'
-import { pledge } from '../../../backend/src/agent/pledge.ts'
-import { MIN_JUDGMENT_INTERVAL, type AgentRule, type PriceTrigger, type Trigger } from '../../../backend/src/agent/rule.ts'
+import { pledge, type Pledge } from '../../../backend/src/agent/pledge.ts'
+import { MIN_JUDGMENT_INTERVAL, isPriceTrigger, type AgentRule, type PriceTrigger, type Trigger } from '../../../backend/src/agent/rule.ts'
 import { FINE_UNITS, type AgentOrder } from '../../../backend/src/chain/agent-order.ts'
 import type { PoolKey } from '../../../backend/src/chain/pools.ts'
+import { gateLimits, type PriceGate } from '../../../backend/src/chain/price-gate.ts'
 
 export type Condition = { kind: 'now' } | { kind: 'falls' | 'rises'; price: bigint } | { kind: 'repeats' } | { kind: 'judged'; brief: string }
 
@@ -20,6 +21,8 @@ export interface MissionDraft {
   days: number
   /** When a buy sells again what it brought in. */
   exit?: PriceTrigger | undefined
+  /** Has a contract enforce every price it waits for. The first trade then shows that price to everyone. */
+  isGuarded?: boolean | undefined
 }
 
 /** A falling price can jump past the floor. Selling late beats not selling, up to this many percent below it. */
@@ -74,6 +77,12 @@ export function composeExit(exit: PriceTrigger, buy: AgentOrder, decimals: numbe
     exit.kind === 'price_outside' ? [exit.floor, FLOOR_TOLERANCE_PERCENT] : [exit.price, exit.kind === 'price_below' ? FLOOR_TOLERANCE_PERCENT : tolerancePercent]
   const amount = buy.minAmountOut * EXIT_ROOM
   return { ...buy, zeroForOne: false, ...inUnits(amount, leastAccepted('sell', amount, price, decimals, tolerance)), salt: randomSalt() }
+}
+
+/** Puts an order that waits for a price behind the contract. Others stay as they are. */
+export function guard<Rule extends Pick<Pledge, 'order' | 'trigger'>>(rule: Rule, terms: Pick<PriceGate, 'address' | 'afterBlock' | 'afterOrder'>, decimals: number): Rule {
+  if (!isPriceTrigger(rule.trigger)) return rule
+  return { ...rule, order: { ...rule.order, gate: { ...terms, ...gateLimits(rule.trigger, decimals), secret: randomSalt() } } }
 }
 
 /** Seaport only splits an order into parts that come out even on both sides. Spends no more and accepts no less than asked. */

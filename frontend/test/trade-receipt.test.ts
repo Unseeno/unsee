@@ -44,7 +44,14 @@ test('a condition can be neither changed nor left out', () => {
 })
 
 test('only a complete receipt of our own engine says anything about us', () => {
-  assert.doesNotThrow(() => requireEngine(receipt, OPERATOR))
-  assert.throws(() => requireEngine(receipt, order.account), /another wallet than our engine/)
-  assert.throws(() => requireEngine({ operator: OPERATOR, orders: [{ ...stop, trades: [] }] }, OPERATOR), /without the buy before it/)
+  assert.doesNotThrow(() => requireEngine(receipt, OPERATOR, undefined))
+  assert.throws(() => requireEngine(receipt, order.account, undefined), /another wallet than our engine/)
+  assert.throws(() => requireEngine({ operator: OPERATOR, orders: [{ ...stop, trades: [] }] }, OPERATOR, undefined), /without the buy before it/)
+})
+
+test('a guarded receipt only counts behind our own contract', () => {
+  const gate = { address: order.account, sqrtPriceAtMost: 0n, sqrtPriceAtLeast: 9n, afterBlock: 1n, afterOrder: TRADE, secret: TRADE }
+  const guarded = readReceipt(writeReceipt({ operator: OPERATOR, orders: [{ ...stop, order: { ...stop.order, gate }, trades: [TRADE] }] }))
+  assert.doesNotThrow(() => requireEngine(guarded, OPERATOR, order.account))
+  for (const ours of [OPERATOR, undefined] as const) assert.throws(() => requireEngine(guarded, OPERATOR, ours), /contract that isn’t ours/)
 })

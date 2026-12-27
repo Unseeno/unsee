@@ -1,9 +1,9 @@
 import { signal } from '@preact/signals'
-import type { Address, Hex } from 'viem'
+import { isAddressEqual, type Address, type Hex } from 'viem'
 import type { IssuerPublicKeys } from '../../../backend/src/credits/types.ts'
 import type { ApiClient } from './api.ts'
 import type { ServerProblem } from './server-notice.ts'
-import { api } from './settings.ts'
+import { PRICE_GATE, api } from './settings.ts'
 
 /** Answer of `GET /config`. */
 interface Config {
@@ -16,6 +16,8 @@ interface Config {
   protocolFeeBps: number
   /** The only account that can settle what users sign for their agents. */
   operator: Address
+  /** The contract that the engine can trade behind. */
+  priceGate?: Address
   /** Missing until the project token has launched. */
   projectToken?: Address
 }
@@ -43,4 +45,10 @@ export function openServer(): Server {
   const current = server.value
   if (typeof current === 'string') throw new Error('The server is not available')
   return current
+}
+
+/** Undefined unless the page and the engine mean the same contract. */
+export function priceGate(): Address | undefined {
+  const served = typeof server.value === 'object' ? server.value.priceGate : undefined
+  return served && PRICE_GATE && isAddressEqual(served, PRICE_GATE) ? PRICE_GATE : undefined
 }

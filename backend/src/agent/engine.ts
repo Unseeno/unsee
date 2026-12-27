@@ -1,7 +1,9 @@
-import { erc20Abi, recoverTypedDataAddress, size, type Address, type Hex } from 'viem'
+import { erc20Abi, isAddressEqual, recoverTypedDataAddress, size, type Address, type Hex } from 'viem'
 import { portionOf, tokensOf, toSwap, type AgentOrder, type SignedOrder } from '../chain/agent-order.ts'
 import type { InkClient } from '../chain/client.ts'
+import { provePrice, type PastPrice } from '../chain/past-price.ts'
 import { ethValueOf, poolIdOf, priceInEth, readSqrtPrice } from '../chain/pools.ts'
+import { encodeEvidence } from '../chain/price-gate.ts'
 import { hashSwap, readSettlement, swapTypedData } from '../chain/seaport.ts'
 import { receivedBy } from '../chain/token-receipts.ts'
 import { mapLimited } from '../concurrency.ts'
@@ -42,6 +44,7 @@ const FINAL_FAILURES: Record<string, EndStatus> = {
 }
 
 type SqrtPriceReader = (poolId: Hex) => Promise<bigint>
+type PriceProver = (poolId: Hex) => Promise<PastPrice>
 
 /** Survives a restart, because the chain does not tell which tokens came from which order. */
 interface Progress {
@@ -81,6 +84,8 @@ interface AgentEngineOptions {
   thinker?: Thinker | undefined
   keys: SealKeys
   poolManager: Address
+  /** Enforces price conditions for orders that ask for it. Without one, such orders are refused. */
+  priceGate?: Address | undefined
   client: InkClient
   operator: Operator
   treasury: Address
@@ -114,7 +119,8 @@ export class AgentEngine {
   /** Checks every active job once. Pools trade side by side, the orders of one pool one after another. */
   async tick(): Promise<void> {
     const { client, jobs, poolManager } = this.#options
-    this.#now = Number((await client.getBlock()).timestamp)
+    const { timestamp, number } = await client.getBlock()
+    this.#now = Number(timestamp)
     this.#lendable = undefined
     const active = jobs.active()
     this.#forgetAllExcept(new Set(active.map((job) => job.id)))
@@ -125,10 +131,18 @@ export class AgentEngine {
       return prices.get(poolId)!
     }
 
+    // The latest block may not have reached every node, and a contract only knows the hashes of blocks before its own.
+    const provenBlock = number - 1n
+    const proofs = new Map<Hex, Promise<PastPrice>>()
+    const prove: PriceProver = (poolId) => {
+      if (!proofs.has(poolId)) proofs.set(poolId, provePrice(client, poolManager, poolId, provenBlock))
+      return proofs.get(poolId)!
+    }
+
     const checked = await mapLimited(active, PARALLEL_CHECKS, (job) =>
       this.#guard(async () => {
         const trade = await this.#readyTrade(job, sqrtPriceOf)
-        return trade && this.#check(trade, sqrtPriceOf)
+        return trade && this.#check(await withEvidence(trade, prove), sqrtPriceOf)
       }),
     )
     const ready = checked.filter((trade) => trade !== undefined)
@@ -224,9 +238,9 @@ export class AgentEngine {
   }
 
   /** What the pool pays at this moment, and what the trade costs. */
-  async #quote({ order, signature, units }: ReadyTrade) {
+  async #quote({ order, signature, units, evidence }: ReadyTrade) {
     const { operator, feeBps } = this.#options
-    const fill = { order, signature, units }
+    const fill = { order, signature, units, evidence }
     const { amountIn, minAmountOut } = portionOf(order, units)
     const [, receives] = tokensOf(order)
 
@@ -317,8 +331,15 @@ export class AgentEngine {
     }
     if (rule.trigger.kind === 'judgment' && !job.thinks) return undefined
     const orders = rule.exit ? [rule, rule.exit] : [rule]
+    if (!orders.every(({ order }) => this.#knowsGate(order))) return undefined
     const areSigned = await Promise.all(orders.map((order) => this.#isSignedByAccount(order)))
     return areSigned.every(Boolean) ? rule : undefined
+  }
+
+  /** Behind another contract, an order could trade without the engine or make it pay for nothing. */
+  #knowsGate({ gate }: AgentOrder): boolean {
+    const { priceGate } = this.#options
+    return !gate || (priceGate !== undefined && isAddressEqual(gate.address, priceGate))
   }
 
   async #openProgress({ sealedProgress }: Job): Promise<Progress> {
@@ -381,6 +402,13 @@ export class AgentEngine {
     this.#options.thinker?.forgetAllExcept(activeIds)
     for (const id of this.#missions.keys()) if (!activeIds.has(id)) this.#missions.delete(id)
   }
+}
+
+async function withEvidence(trade: ReadyTrade, prove: PriceProver): Promise<ReadyTrade> {
+  const { gate, poolKey } = trade.order
+  if (!gate) return trade
+  const poolId = poolIdOf(poolKey)
+  return { ...trade, evidence: encodeEvidence(gate, poolId, await prove(poolId)) }
 }
 
 /** Price triggers come first, because their price may not last. Within each kind, whoever waited longest. */
