@@ -2,10 +2,11 @@ import { computed, signal } from '@preact/signals'
 import { encodeFunctionData, erc20Abi, isAddressEqual, type Address, type Hex } from 'viem'
 import { wethAbi } from '../../../backend/src/chain/abis.ts'
 import { familiarTokens, missions } from './belongings.ts'
-import { readBalance } from './chain.ts'
+import { chain, readBalance } from './chain.ts'
 import { GAS_RESERVE, committed, toWrap } from './commitments.ts'
 import { openServer } from './config.ts'
 import { reports } from './mission-reports.ts'
+import { leastTradeAt } from './order.ts'
 import { allowSeaport, readAllowance } from './seaport.ts'
 import { ETH, WETH, eachOnce, type Token } from './tokens.ts'
 import { account as current, send } from './wallet.ts'
@@ -24,6 +25,14 @@ export async function refreshHoldings(account: Address, open?: Token): Promise<v
   const tokens = eachOnce([ETH, WETH, ...familiarTokens.value, ...(open ? [open] : [])])
   const amounts = await Promise.all(tokens.map(({ address }) => readBalance(address, account)))
   latest.value = { owner: account, list: tokens.map((token, index) => ({ token, amount: amounts[index]! })) }
+}
+
+const gasPrice = signal<bigint | undefined>(undefined)
+/** What a trade has to be worth right now, or the engine puts it off. Undefined until the first look. */
+export const leastTrade = computed(() => gasPrice.value && leastTradeAt(gasPrice.value))
+
+export async function refreshGasPrice(): Promise<void> {
+  gasPrice.value = await chain.getGasPrice()
 }
 
 /** ETH that the engine can lend to a trade. Undefined until the first look. */

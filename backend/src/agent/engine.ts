@@ -9,6 +9,7 @@ import { receivedBy } from '../chain/token-receipts.ts'
 import { mapLimited } from '../concurrency.ts'
 import { openSealed, seal, type SealKeys } from '../crypto/sealed-box.ts'
 import { BlindTable, type Seat } from './blind-table.ts'
+import { MIN_VALUE_PER_NETWORK_FEE } from '../chain/fee-limits.ts'
 import type { Job, JobStatus, JobStore } from './jobs.ts'
 import type { Operator } from './operator.ts'
 import { lowestWithTolerance } from './price-tolerance.ts'
@@ -25,8 +26,6 @@ const MAX_TRADES_PER_POOL = 5
 const RETRY_BACKOFF = 4
 /** By then a transaction without a receipt has been included or dropped. */
 const UNKNOWN_RESULT_SECONDS = 60
-/** The network may cost at most one part in this many of what is traded. */
-const MIN_VALUE_PER_NETWORK_FEE = 50n
 /** Smaller remainders are not worth a transaction. */
 const NEGLIGIBLE_PERCENT = 1
 const SIGNATURE_BYTES = 65

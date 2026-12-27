@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { pledge } from '../../backend/src/agent/pledge.ts'
-import { parseEther, zeroAddress, zeroHash, type Address } from 'viem'
+import { parseEther, parseGwei, zeroAddress, zeroHash, type Address } from 'viem'
 import { parseRule, serializeRule } from '../../backend/src/agent/rule.ts'
 import { FINE_UNITS, type AgentOrder } from '../../backend/src/chain/agent-order.ts'
-import { composeExit, composeMission, conditionAt, deskLimit, exitFrom, guard, isTiny, totalOf, type MissionDraft } from '../src/app/order.ts'
+import { composeExit, composeMission, conditionAt, deskLimit, exitFrom, guard, isTiny, leastTradeAt, totalOf, type MissionDraft } from '../src/app/order.ts'
 
 const TOKEN: Address = '0xcf010BA185Fd6ee6027b141e2C32614D673f8258'
 const NOW = 1_800_000_000
@@ -165,10 +165,18 @@ test('a single order may be twenty times as big, because it trades in parts', ()
 })
 
 test('a trade the network fee could eat into counts as tiny, on either side', () => {
-  assert.equal(isTiny(draft({ amount: parseEther('0.00005') }), market.price, 18), true)
-  assert.equal(isTiny(draft({ amount: parseEther('0.0001') }), market.price, 18), false)
-  assert.equal(isTiny(draft({ side: 'sell', amount: parseEther('0.05') }), market.price, 18), true)
-  assert.equal(isTiny(draft({ side: 'sell', amount: parseEther('1') }), market.price, 18), false)
+  const least = parseEther('0.0001')
+  assert.equal(isTiny(draft({ amount: parseEther('0.00005') }), market.price, 18, least), true)
+  assert.equal(isTiny(draft({ amount: parseEther('0.0001') }), market.price, 18, least), false)
+  assert.equal(isTiny(draft({ side: 'sell', amount: parseEther('0.05') }), market.price, 18, least), true)
+  assert.equal(isTiny(draft({ side: 'sell', amount: parseEther('1') }), market.price, 18, least), false)
+})
+
+test('the smallest trade that need not wait follows the price of gas', () => {
+  // On 27 December 2026 the engine held 0.000203 ETH back at 0.0062 gwei, and traded it at 0.00576 gwei.
+  const held = parseEther('0.000203')
+  assert.ok(leastTradeAt(parseGwei('0.0062')) > held)
+  assert.ok(leastTradeAt(parseGwei('0.00575')) <= held)
 })
 
 test('a guarded order keeps its terms and its pledge, and signs the price for the contract', () => {

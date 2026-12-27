@@ -1,3 +1,4 @@
+import { isAddressEqual } from 'viem'
 import type { Mission } from '../belongings.ts'
 import { isSold, type MissionReport } from '../mission-reports.ts'
 import { FLOOR_TOLERANCE_PERCENT, triggerPriceOf, type MissionDraft } from '../order.ts'
@@ -46,6 +47,24 @@ export function reportText(mission: ReportedMission, report: MissionReport | und
     case 'gone':
       return `Time is up and the rule is erased. ${trade || 'Nothing was traded.'}`
   }
+}
+
+/** Why a trade may not run although its moment has come. `leastTrade` is what the engine asks a trade to be worth. */
+export function feeNote(mission: Pick<Mission, 'runs' | 'swaps'>, report: MissionReport | undefined, leastTrade: bigint): string | undefined {
+  const value = nextTradeValue(mission, report)
+  if (!value || value >= leastTrade) return undefined
+  return 'Right now, Ink’s network fee is too high for a trade this small. Our engine may hold it back until the fee falls, even when its moment has come.'
+}
+
+/** About what the next trade is worth, in wei. A sale counts for the least it has to bring. */
+function nextTradeValue({ runs, swaps: [entry, exit] }: Pick<Mission, 'runs' | 'swaps'>, report: MissionReport | undefined): bigint {
+  if (!entry || (report && report.status !== 'active')) return 0n
+  const { gives, wants } = entry
+  const spent = report?.spent ?? 0n
+  if (exit && report?.received) return spent
+  const isBuy = isAddressEqual(gives.token, WETH.address)
+  const total = isBuy ? gives.amount : wants.reduce((sum, { token, amount }) => (isAddressEqual(token, WETH.address) ? sum + amount : sum), 0n)
+  return runs > 1 ? total / BigInt(runs) : (total * (gives.amount - spent)) / gives.amount
 }
 
 /** What a round trip can't promise. */

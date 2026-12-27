@@ -1,7 +1,8 @@
-import { bytesToHex, parseEther, type Address, type Hex } from 'viem'
+import { bytesToHex, type Address, type Hex } from 'viem'
 import { pledge, type Pledge } from '../../../backend/src/agent/pledge.ts'
 import { MIN_JUDGMENT_INTERVAL, isPriceTrigger, type AgentRule, type PriceTrigger, type Trigger } from '../../../backend/src/agent/rule.ts'
 import { FINE_UNITS, type AgentOrder } from '../../../backend/src/chain/agent-order.ts'
+import { FEE_ESTIMATE_PERCENT, MIN_VALUE_PER_NETWORK_FEE } from '../../../backend/src/chain/fee-limits.ts'
 import type { PoolKey } from '../../../backend/src/chain/pools.ts'
 import { gateLimits, type PriceGate } from '../../../backend/src/chain/price-gate.ts'
 
@@ -115,11 +116,16 @@ export function deskLimit(draft: MissionDraft, price: bigint, decimals: number, 
   return valueOf(draft, price, decimals) > limit ? limit : undefined
 }
 
-/** The engine puts a trade off while the network fee is more than a fiftieth of it. Bigger ones than this rarely wait. */
-export const SMALL_TRADE = parseEther('0.0001')
+/** Gas of one trade through the engine, as measured on Ink. */
+const TRADE_GAS = 585_000n
 
-export function isTiny(draft: MissionDraft, price: bigint, decimals: number): boolean {
-  return valueOf(draft, price, decimals) < SMALL_TRADE
+/** What a trade has to be worth, in wei, or the engine puts it off until gas is cheaper. */
+export function leastTradeAt(gasPrice: bigint): bigint {
+  return (TRADE_GAS * gasPrice * FEE_ESTIMATE_PERCENT * MIN_VALUE_PER_NETWORK_FEE) / 100n
+}
+
+export function isTiny(draft: MissionDraft, price: bigint, decimals: number, leastTrade: bigint): boolean {
+  return valueOf(draft, price, decimals) < leastTrade
 }
 
 /** What each run trades, in wei. */

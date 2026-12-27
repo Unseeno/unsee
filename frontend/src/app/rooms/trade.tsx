@@ -6,6 +6,7 @@ import { isPublicView, PriceChart } from '../trade/chart.tsx'
 import { firstCoin } from '../trade/coin-list.ts'
 import { CoinPicker, Quote } from '../trade/coins.tsx'
 import { waitsAt } from '../trade/draft.ts'
+import { refreshGasPrice } from '../funds.ts'
 import { coins, frame, FRAMES, isMarketDown, openAddress, openCoin, poolView, refreshCoins, refreshPool } from '../trade/market.ts'
 import { Holdings } from '../trade/holdings.tsx'
 import { Missions } from '../trade/missions.tsx'
@@ -14,10 +15,12 @@ import { Ticket } from '../trade/ticket.tsx'
 import { WaitingList } from '../trade/waiting-list.tsx'
 
 const SECONDS_BETWEEN_COINS = 10
+const SECONDS_BETWEEN_GAS_PRICES = 10
 const SECONDS_BETWEEN_TRADES = 3
 
 export function TradeRoom({ coin }: { coin: Address | undefined }) {
   useRefresh(refreshCoins, SECONDS_BETWEEN_COINS)
+  useRefresh(refreshGasPrice, SECONDS_BETWEEN_GAS_PRICES)
   const isListed = coins.value !== undefined
   useEffect(() => {
     openAddress.value = (coin?.toLowerCase() as Address | undefined) ?? openAddress.value ?? firstCoin(coins.value ?? [])?.address

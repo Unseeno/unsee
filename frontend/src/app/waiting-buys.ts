@@ -8,8 +8,9 @@ import { exactAmount, readBalance } from './chain.ts'
 import { carryOver, lookAbroad, type Arrival } from './crossing.ts'
 import { isTestedOn } from './entry.ts'
 import { explain } from './explain.ts'
+import { leastTrade } from './funds.ts'
 import { amountFrom, departureOf, momentsFor, pauseUntil, splitAmount, spreadOut, stillToSend, type Held } from './new-wallets.ts'
-import { SMALL_TRADE, totalOf, type MissionDraft } from './order.ts'
+import { totalOf, type MissionDraft } from './order.ts'
 import { cancelSwaps } from './seaport.ts'
 import { testWallet } from './stranger-test.ts'
 import { isHeld, needsTest } from './stranger.ts'
@@ -196,7 +197,7 @@ function change(wallet: Address, part: Partial<WaitingBuy>): void {
 /** Whether what arrived is worth a trade of its own. */
 export function isWorthBuying({ draft, wallet }: WaitingBuy): boolean {
   const held = received.value[wallet]
-  return held !== undefined && amountFrom(draft, held) >= SMALL_TRADE
+  return held !== undefined && amountFrom(draft, held) >= (leastTrade.value ?? 0n)
 }
 
 async function lookInto(wallet: Address): Promise<Held> {

@@ -8,7 +8,7 @@ import { stillNeeds } from '../commitments.ts'
 import { sessionCredits } from '../credits-desk.ts'
 import { download } from '../download.ts'
 import { firstSteps } from '../first-steps.ts'
-import { balanceOf, holdings } from '../funds.ts'
+import { balanceOf, holdings, leastTrade } from '../funds.ts'
 import { meltMascot, prefersStillness } from '../mascot.ts'
 import { reports, type MissionReport } from '../mission-reports.ts'
 import { Problem, useAction, useRefresh } from '../parts.tsx'
@@ -19,7 +19,7 @@ import { writeReceipt } from '../trade-receipt.ts'
 import { ETH, WETH } from '../tokens.ts'
 import { describeAmount } from '../units.ts'
 import { account, switchTo } from '../wallet.ts'
-import { reportText } from './mission-text.ts'
+import { feeNote, reportText } from './mission-text.ts'
 
 export function Missions() {
   useRefresh(refreshMissions, 4)
@@ -82,6 +82,7 @@ function MissionCard({ mission, report }: { mission: Mission; report: MissionRep
   const check = report?.check ?? mission.check
   const isElsewhere = account.value !== mission.account && freshWallets.value.some(({ address }) => address === mission.account)
   const isOwn = holdings.value && account.value === mission.account
+  const feeHint = leastTrade.value && feeNote(mission, report, leastTrade.value)
   const missing = isOwn ? stillNeeds(mission, mission.spends, report) - balanceOf(mission.spends) : 0n
 
   useEffect(() => {
@@ -102,6 +103,7 @@ function MissionCard({ mission, report }: { mission: Mission; report: MissionRep
         {reportText(mission, report, Date.now() / 1_000)}
       </p>
       {check && <CheckResult check={check} />}
+      {feeHint && <p class="hint">{feeHint}</p>}
       {missing > 0n && <p class="hint">Your wallet is {describeAmount(missing, mission.spends)} short. It can’t finish until the money is there.</p>}
       {mission.diaryKeys && <Diary mission={mission} isWorking={isWorking} />}
       <Problem>{problem.value}</Problem>

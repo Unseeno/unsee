@@ -9,8 +9,8 @@ import { exactAmount } from '../chain.ts'
 import { openServer, priceGate, server } from '../config.ts'
 import { sessionCredits } from '../credits-desk.ts'
 import { explain } from '../explain.ts'
-import { balanceOf, deskFunds, holdingOf, holdings, refreshDeskFunds, refreshHoldings, reservedOf, spendable, wrapFor } from '../funds.ts'
-import { SMALL_TRADE, deskLimit, isTiny, totalOf, type Condition, type MissionDraft } from '../order.ts'
+import { balanceOf, deskFunds, holdingOf, holdings, leastTrade, refreshDeskFunds, refreshHoldings, reservedOf, spendable, wrapFor } from '../funds.ts'
+import { deskLimit, isTiny, totalOf, type Condition, type MissionDraft } from '../order.ts'
 import { SPREAD_MINUTES, leastShare } from '../new-wallets.ts'
 import { MissingCredits, Problem, useAction, useRefresh } from '../parts.tsx'
 import { readAllowance } from '../seaport.ts'
@@ -327,8 +327,8 @@ function Verdict({ target, symbol, draft, isChecking }: { target: Target | undef
       {draft && draft.tolerancePercent < leastTolerance && (
         <strong> Fees alone come to more than you accept. Allow at least {leastTolerance}%, or it never trades.</strong>
       )}
-      {draft && isTiny(draft, target.price, target.token.decimals) && (
-        <strong> Trades under {describeAmount(SMALL_TRADE, ETH)} wait until the network fee is small next to them, which can take long.</strong>
+      {draft && leastTrade.value && isTiny(draft, target.price, target.token.decimals, leastTrade.value) && (
+        <strong> At Ink’s network fee right now, trades under {describeAmount(leastTrade.value, ETH)} wait until the fee falls. That can take long.</strong>
       )}
     </p>
   )
