@@ -3,6 +3,7 @@
 Private trading agents, AI chat and deals on Ink (chain id 57073). Users keep their money in their own wallets: missions and deals settle through Seaport and Uniswap, and the project has no contract of its own besides its token. No outside firm has audited the code.
 
 - [Backend design](docs/backend-design.md): how it works, trust limits and deployment
+- [Changelog](CHANGELOG.md): what changed in each version
 - `backend/`: API and engine processes, in TypeScript
 - `frontend/`: website and app (`/app/`), in TypeScript with Vite. Its look and wording follow [DESIGN.md](frontend/DESIGN.md)
 - `deploy/`: puts the website on the VPS
