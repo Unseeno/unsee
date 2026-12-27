@@ -24,19 +24,19 @@ test('a waiting mission still needs everything it was given', () => {
 })
 
 test('what a mission has spent already is no longer needed', () => {
-  const reports = { a: { status: 'active', runs: 0, spent: 150n } } as const
+  const reports = { a: { status: 'active', readAt: 0, runs: 0, spent: 150n } } as const
   assert.equal(committed(WETH, ALICE, [mission('a', [gives(WETH, 200n)])], reports), 50n)
 })
 
 test('missions that are over, of another account or of another token need nothing', () => {
   const missions = [mission('over', [gives(WETH, 1n)]), mission('bob', [gives(WETH, 2n)], BOB), mission('coin', [gives(COIN, 4n)])]
-  assert.equal(committed(WETH, ALICE, missions, { over: { status: 'stopped', runs: 0 } }), 0n)
+  assert.equal(committed(WETH, ALICE, missions, { over: { status: 'stopped', readAt: 0, runs: 0 } }), 0n)
 })
 
 test('a round trip needs only the tokens it has bought and not sold yet', () => {
   const trip = mission('a', [gives(WETH, 200n), gives(COIN, 90n)])
   assert.equal(committed(COIN, ALICE, [trip], {}), 0n)
-  const reports = { a: { status: 'active', runs: 1, spent: 200n, received: 100n, sale: { sold: 30n, returned: 60n } } } as const
+  const reports = { a: { status: 'active', readAt: 0, runs: 1, spent: 200n, received: 100n, sale: { sold: 30n, returned: 60n } } } as const
   assert.equal(committed(COIN, ALICE, [trip], reports), 60n)
 })
 

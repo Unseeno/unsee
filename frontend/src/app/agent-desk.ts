@@ -18,7 +18,7 @@ import { openServer } from './config.ts'
 import { refreshSession } from './credits-desk.ts'
 import { makeSpendable, remember } from './funds.ts'
 import { rangesOfChange } from './history.ts'
-import { isFinal, reports, type MissionReport, type MissionStatus } from './mission-reports.ts'
+import { isFinal, isFresh, reports, type MissionReport, type MissionStatus } from './mission-reports.ts'
 import { composeExit, composeMission, totalOf, type MissionDraft } from './order.ts'
 import { cancelSwaps, readCounter, signSwap } from './seaport.ts'
 import { checkTrades } from './trade-check.ts'
@@ -124,7 +124,7 @@ export async function refreshMissions(): Promise<void> {
   const entries = await Promise.all(
     missions.value.map(async (mission) => {
       const known = reports.value[mission.id]
-      if (known && isFinal(mission, known, now)) return [mission.id, known] as const
+      if (known && (isFinal(mission, known) || isFresh(mission, known, now))) return [mission.id, known] as const
       // One that can't be read keeps its last report, and doesn't hold up the others.
       return [mission.id, await report(mission).catch(() => known)] as const
     }),
@@ -136,15 +136,14 @@ export async function refreshMissions(): Promise<void> {
   // The terms stay until the trades have been checked against them.
   const isChecked = (mission: Mission) => {
     const report = reports.value[mission.id]
-    return report !== undefined && isFinal(mission, report, now) && (report.check !== undefined || (report.spent ?? report.sale) === undefined)
+    return report !== undefined && isFinal(mission, report) && (report.check !== undefined || (report.spent ?? report.sale) === undefined)
   }
   const erase = (mission: Mission): Mission => ({
     ...mission,
     sentence: '',
     waitsAt: undefined,
     swaps: swapsLeft(mission),
-    check: reports.value[mission.id]?.check ?? mission.check,
-    terms: isChecked(mission) ? undefined : mission.terms,
+    ...(mission.terms && isChecked(mission) && { check: reports.value[mission.id]?.check, terms: undefined }),
   })
   if (missions.value.some((mission) => (mission.sentence || (mission.terms && isChecked(mission))) && isOver(mission))) {
     missions.update((current) => current.map((mission) => (isOver(mission) ? erase(mission) : mission)))
@@ -173,7 +172,7 @@ export async function stopMission({ id }: Mission): Promise<void> {
 /** Makes the signatures worthless, whatever any server still remembers. */
 export async function cancelOnChain({ id, swaps }: Mission): Promise<void> {
   await cancelSwaps(swaps)
-  missions.update((current) => current.map((mission) => (mission.id === id ? { ...mission, swaps: [], isCancelled: true } : mission)))
+  missions.update((current) => current.map((mission) => (mission.id === id ? { ...mission, swaps: [], cancelledAt: Date.now() / 1_000 } : mission)))
 }
 
 export function forgetMission({ id }: Mission): void {
@@ -182,6 +181,7 @@ export function forgetMission({ id }: Mission): void {
 
 async function report(mission: Mission): Promise<MissionReport> {
   const { id, orderHash, exitHash, account, sentAfter, runs, receives, spends } = mission
+  const readAt = Date.now() / 1_000
   const [status, entry, exit] = await Promise.all([
     readStatus(id),
     readTrades(orderHash, account, receives, sentAfter),
@@ -189,6 +189,7 @@ async function report(mission: Mission): Promise<MissionReport> {
   ])
   return {
     status,
+    readAt,
     runs: Math.floor(entry.share * runs + ROUNDING),
     ...(entry.share > 0 && { spent: entry.spent, received: entry.received }),
     ...(exit && exit.share > 0 && { sale: { sold: exit.spent, returned: exit.received } }),
@@ -202,7 +203,8 @@ async function check({ terms }: Mission, entry: Trades, exit: Trades | undefined
   if (!terms || entry.hashes.length + sales.length === 0) return undefined
   const receipt = { operator: terms.operator, orders: [{ ...terms.entry, trades: entry.hashes }, ...(terms.exit ? [{ ...terms.exit, trades: sales }] : [])] }
   const proof = await checkTrades(receipt)
-  if (entry.hashes.length === 0) return { proof: { ...proof, condition: 'unbought', early: sales[0] }, receipt }
+  // Nothing in the two signatures says that they belong together, so a receipt couldn't prove this to others.
+  if (entry.hashes.length === 0) return { proof: { ...proof, condition: 'unbought', early: sales[0] }, receipt: undefined }
   return { proof, receipt: proof.condition === 'none' ? undefined : receipt }
 }
 

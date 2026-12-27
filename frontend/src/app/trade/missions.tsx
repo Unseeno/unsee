@@ -79,7 +79,7 @@ function MissionCard({ mission, report }: { mission: Mission; report: MissionRep
   const words = useSignal('')
   const { isBusy, problem, run } = useAction()
   const isWorking = isActive(report)
-  const check = mission.check ?? report?.check
+  const check = report?.check ?? mission.check
   const isElsewhere = account.value !== mission.account && freshWallets.value.some(({ address }) => address === mission.account)
   const isOwn = holdings.value && account.value === mission.account
   const missing = isOwn ? stillNeeds(mission, mission.spends, report) - balanceOf(mission.spends) : 0n

@@ -6,6 +6,8 @@ export type MissionStatus = 'active' | 'done' | 'stopped' | 'expired' | 'invalid
 export interface MissionReport {
   status: MissionStatus
   runs: number
+  /** When we began to ask, in seconds. */
+  readAt: number
   /** Totals of the trades that ran, as anyone can read them on the chain. */
   spent?: bigint
   received?: bigint
@@ -23,14 +25,23 @@ export const isSold = ({ sale, received = 0n }: MissionReport): boolean => sale 
 /** Blocks and clocks don't agree to the second. */
 const LATE_SECONDS = 60
 
+type News = Pick<MissionReport, 'status' | 'runs' | 'readAt'>
+
 /**
  * Whether nothing can trade any more. The server's word isn't enough for that: what was signed can trade until it is
- * used up, cancelled on the chain, or out of time.
+ * used up, cancelled on the chain, or out of time. The sale of a round trip is never used up, because it covers more
+ * than the buy should bring.
  */
-export function isFinal({ runs, exitHash, expiresAt, isCancelled }: Pick<Mission, 'runs' | 'exitHash' | 'expiresAt' | 'isCancelled'>, report: MissionReport, now: number): boolean {
-  if (report.status === 'active') return false
-  const isUsedUp = report.runs >= runs && (!exitHash || isSold(report))
-  return isUsedUp || isCancelled === true || now > expiresAt + LATE_SECONDS
+export function isFinal({ runs, exitHash, expiresAt, cancelledAt }: Pick<Mission, 'runs' | 'exitHash' | 'expiresAt' | 'cancelledAt'>, { status, runs: ran, readAt }: News): boolean {
+  if (status === 'active') return false
+  const isUsedUp = !exitHash && ran >= runs
+  return isUsedUp || readAt > Math.min(expiresAt, cancelledAt ?? Infinity) + LATE_SECONDS
+}
+
+/** Whether news about a mission that is over can wait. The server knows of a last trade a moment before our node shows it. */
+export function isFresh({ runs, exitHash }: Pick<Mission, 'runs' | 'exitHash'>, report: MissionReport, now: number): boolean {
+  if (report.status === 'active' || now - report.readAt > LATE_SECONDS) return false
+  return report.status !== 'done' || (report.runs >= runs && (!exitHash || isSold(report)))
 }
 
 /** How the missions are doing, by the server's name for them. */

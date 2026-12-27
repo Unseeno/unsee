@@ -8,7 +8,7 @@ const NOW = 1_800_000_000
 const ETH = { address: zeroAddress, symbol: 'ETH', decimals: 18 }
 const HKT = { address: '0xcf010BA185Fd6ee6027b141e2C32614D673f8258', symbol: 'HKT', decimals: 18 } as const
 const roundTrip: ReportedMission = { runs: 1, expiresAt: NOW + 86_400, exitHash: `0x${'11'.repeat(32)}`, spends: ETH, receives: HKT }
-const bought = { status: 'active', runs: 1, spent: parseEther('0.1'), received: parseEther('27070') } as const
+const bought = { status: 'active', readAt: 0, runs: 1, spent: parseEther('0.1'), received: parseEther('27070') } as const
 
 test('says that a round trip watches its exit once it has bought', () => {
   assert.match(reportText(roundTrip, bought, NOW), /for 27,070 HKT\. Now it watches your exit\. .+ left\.$/)
@@ -27,7 +27,7 @@ test('a sale that is still going on does not look like a loss', () => {
 })
 
 test('waits in the dark before the first trade', () => {
-  assert.match(reportText(roundTrip, { status: 'active', runs: 0 }, NOW), /^Waiting in the dark\. .+ left\.$/)
+  assert.match(reportText(roundTrip, { status: 'active', readAt: 0, runs: 0 }, NOW), /^Waiting in the dark\. .+ left\.$/)
 })
 
 test('an order that found a counterpart for only a part says what has traded already', () => {

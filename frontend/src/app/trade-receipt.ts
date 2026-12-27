@@ -38,5 +38,5 @@ export function readReceipt(text: string): TradeReceipt {
 /** A file can come from anyone, also from someone who wants to blame us. */
 export function requireEngine({ operator, orders }: TradeReceipt, engine: Address): void {
   if (!isAddressEqual(operator, engine)) throw new Error('This receipt names another wallet than our engine’s, so it says nothing about us')
-  if (orders[0]!.trades.length === 0) throw new Error('This receipt leaves out the trades of its first order')
+  if (orders[0]!.trades.length === 0) throw new Error('This receipt holds a sale without the buy before it, and nothing in the signatures ties the two')
 }

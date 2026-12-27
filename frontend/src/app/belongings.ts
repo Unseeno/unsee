@@ -36,8 +36,8 @@ export interface Mission {
   exitHash?: Hex | undefined
   /** What was signed. Needed to cancel it on the chain, and erased when there is nothing left to cancel. */
   swaps: Swap[]
-  /** Its signatures are worthless since a transaction of the user. */
-  isCancelled?: boolean
+  /** When a transaction of the user made its signatures worthless, in seconds. */
+  cancelledAt?: number
   /** The latest block before it was sent, to find its trades on the chain. */
   sentAfter: bigint
   account: Address
