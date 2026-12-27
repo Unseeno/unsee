@@ -1,12 +1,17 @@
 import { useSignal } from '@preact/signals'
-import { isAddress } from 'viem'
-import { familiarTokens, freshWallets, type FreshWallet } from '../belongings.ts'
+import { useEffect } from 'preact/hooks'
+import { isAddress, type Address } from 'viem'
+import { familiarTokens, freshWallets, waitingBuys, type FreshWallet } from '../belongings.ts'
+import { carryOver, lookAbroad, type Arrival } from '../crossing.ts'
 import { exactAmount } from '../chain.ts'
 import { GAS_RESERVE } from '../commitments.ts'
+import { Findings } from '../findings.tsx'
 import { balanceOf, holdings, refreshHoldings, remember, transfer, type Holding } from '../funds.ts'
 import { LatestBlock } from '../latest-block.tsx'
-import { Account, CopyButton, Desk, Problem, useRefresh } from '../parts.tsx'
+import { Account, CopyButton, Desk, Problem, useAction, useRefresh } from '../parts.tsx'
 import { ask } from '../sheet.ts'
+import { rememberTransfer, testTransfer, testWallet } from '../stranger-test.ts'
+import type { Finding } from '../stranger.ts'
 import { TokenField } from '../token-field.tsx'
 import { ETH, type Token } from '../tokens.ts'
 import { describeAmount, parseAmount, shortAddress } from '../units.ts'
@@ -72,6 +77,8 @@ function Fresh({ wallet }: { wallet: FreshWallet }) {
           transfer here.
         </p>
       )}
+      <Abroad key={`abroad ${wallet.address}`} wallet={wallet} />
+      <StrangerTest key={wallet.address} wallet={wallet} />
       <SendOut />
       <MissingToken />
       <p>
@@ -88,6 +95,58 @@ function Fresh({ wallet }: { wallet: FreshWallet }) {
       </div>
       <OtherWallets />
     </>
+  )
+}
+
+/** Money that waits on another chain without a buy that would fetch it. */
+function Abroad({ wallet: { address } }: { wallet: FreshWallet }) {
+  const arrivals = useSignal<Arrival[]>([])
+  const { isBusy, problem, run } = useAction()
+  const look = async () => void (arrivals.value = await lookAbroad([address]))
+  const bring = async (arrival: Arrival) => {
+    // Remembers who paid, because on Ink only the bridge shows.
+    await testWallet(address, arrival.entry)
+    await carryOver(arrival)
+    await look()
+  }
+  useEffect(() => void look(), [])
+  if (waitingBuys.value.some(({ wallet }) => wallet === address)) return null
+  return (
+    <>
+      {arrivals.value.map((arrival) => (
+        <div key={arrival.entry.name}>
+          <p>
+            {arrival.short > 0n
+              ? `This wallet also has a little ETH on ${arrival.entry.name}. The bridge takes it once ${describeAmount(arrival.short, ETH)} more is there.`
+              : `This wallet also has ${describeAmount(arrival.amount, ETH)} on ${arrival.entry.name}.`}
+          </p>
+          {arrival.short === 0n && (
+            <button class="quiet" type="button" disabled={isBusy.value} onClick={() => run(() => bring(arrival))}>
+              {isBusy.value ? 'Carrying it over…' : 'Bring it to Ink'}
+            </button>
+          )}
+        </div>
+      ))}
+      <Problem>{problem.value}</Problem>
+    </>
+  )
+}
+
+/** Shows what the money of a wallet says about its owner. */
+function StrangerTest({ wallet: { address } }: { wallet: FreshWallet }) {
+  const findings = useSignal<Finding[] | undefined>(undefined)
+  const { isBusy, problem, run } = useAction()
+  if (!holdings.value?.some(({ amount }) => amount > 0n)) return null
+  return (
+    <div>
+      <h2>The Stranger Test</h2>
+      <p>Follows the money in this wallet back, the way someone would who wants to know who you are. It runs in your browser.</p>
+      {findings.value && (findings.value.length > 0 ? <Findings findings={findings.value} /> : <p>No ETH ever came in, so there is nothing to follow.</p>)}
+      <Problem>{problem.value}</Problem>
+      <button class="quiet" type="button" disabled={isBusy.value} onClick={() => run(async () => void (findings.value = await testWallet(address)))}>
+        {isBusy.value ? 'Following the money…' : findings.value ? 'Test again' : 'Test this wallet'}
+      </button>
+    </div>
   )
 }
 
@@ -207,14 +266,20 @@ function SendOut() {
   )
 }
 
-function askTransfer(token: Token, amount: bigint, to: `0x${string}`): void {
+function askTransfer(token: Token, amount: bigint, to: Address): void {
+  const from = account.value!
+  const findings = testTransfer(from, to)
+  const isTraced = findings.some(({ isTrace }) => isTrace)
   ask({
-    title: `Send ${describeAmount(amount, token)} to ${shortAddress(to)}`,
+    title: isTraced ? 'This would give you away' : `Send ${describeAmount(amount, token)} to ${shortAddress(to)}`,
     hidden: ['Nothing. A transfer is public.'],
-    visible: [`This wallet sent ${describeAmount(amount, token)} to ${to}.`, 'If people know that address is yours, they now know this wallet is too, with every trade it made.'],
+    visible: [...findings.map(({ text }) => text), `This wallet sent ${describeAmount(amount, token)} to ${to}.`, 'If people know that address is yours, they now know this wallet is too, with every trade it made.'],
     note: 'Check that the other side takes this token on Ink. Nobody can bring a transfer back.',
-    action: 'Send',
-    run: () => transfer(token, amount, to),
+    action: isTraced ? 'Send it anyway' : 'Send',
+    run: async () => {
+      await transfer(token, amount, to)
+      rememberTransfer(from, to)
+    },
   })
 }
 

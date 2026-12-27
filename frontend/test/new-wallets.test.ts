@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { parseEther } from 'viem'
 import type { MissionDraft } from '../src/app/order.ts'
 import { GAS_RESERVE } from '../src/app/commitments.ts'
-import { amountFrom, departureOf, leastShare, momentsFor, pauseUntil, splitAmount, spreadOut, stillToSend } from '../src/app/new-wallets.ts'
+import { asksForMoney, amountFrom, departureOf, leastShare, momentsFor, pauseUntil, splitAmount, spreadOut, stillToSend } from '../src/app/new-wallets.ts'
 
 const DRAFT: MissionDraft = { side: 'buy', amount: 100n, trigger: { kind: 'now' }, tolerancePercent: 10, runs: 1, everyHours: 24, tableMinutes: 0, days: 7 }
 const TOTAL = parseEther('0.01')
@@ -98,4 +98,12 @@ test('parts that missed their time while the page was closed spread out again', 
   const later = 10_000_000
   assert.equal(departureOf({ pause: 60, leavesAt: 61_000 }, later), later + 60_000)
   assert.equal(departureOf({ pause: 300, leavesAt: 301_000 }, later), later + 300_000)
+})
+
+test('nobody is asked to pay again while their money is on another chain', () => {
+  const empty = { wrapped: 0n, ether: 0n }
+  assert.equal(asksForMoney(empty, false), true)
+  assert.equal(asksForMoney(empty, true), false)
+  // The rest of a short payment is still missing.
+  assert.equal(asksForMoney({ wrapped: 0n, ether: 5n }, true), true)
 })

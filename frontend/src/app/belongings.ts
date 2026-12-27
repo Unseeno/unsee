@@ -7,7 +7,9 @@ import type { Quote } from '../../../backend/src/credits/quote.ts'
 import type { BlindedCredit, CreditToken } from '../../../backend/src/credits/types.ts'
 import { fromText, persisted, toText, type Persisted } from './persisted.ts'
 import type { ReadyMission } from './agent-desk.ts'
+import type { Crossing } from './entry.ts'
 import type { MissionDraft } from './order.ts'
+import type { Finding, SentMoney } from './stranger.ts'
 import type { Token } from './tokens.ts'
 
 /** Credits that are paid for or claimed, but not signed yet. */
@@ -75,6 +77,11 @@ export interface WaitingBuy {
   leavesAt?: number
   /** Signed, and maybe delivered already. Sending the same order again can never buy twice, but signing another one could. */
   ready?: ReadyMission
+  /** What the Stranger Test said about its money. */
+  findings?: Finding[]
+  crossing?: Crossing
+  /** Set when its owner read about a trace and wants to buy all the same. */
+  isAccepted?: boolean
 }
 
 /** Everything this browser holds that nobody can restore. */
@@ -88,6 +95,12 @@ export const voices = persisted<Record<string, Hex>>('voices', {})
 export const freshWallets = persisted<FreshWallet[]>('wallets', [])
 /** No backup has them. Restored next to a wallet with money in it, one could buy a second time. */
 export const waitingBuys = persisted<WaitingBuy[]>('waiting-buys', [])
+/** Every wallet that was ever connected here, who filled which wallet, and where money went. The Stranger Test compares them. */
+export const ownWallets = persisted<Address[]>('own-wallets', [])
+export const paidBy = persisted<Record<Address, Address[]>>('paid-by', {})
+/** What the Stranger Test found where a wallet's money came in, when that was another chain. */
+export const foundAbroad = persisted<Record<Address, Finding[]>>('found-abroad', {})
+export const sentMoney = persisted<SentMoney[]>('sent-money', [])
 /** Tokens whose balance is worth a look. */
 export const familiarTokens = persisted<Token[]>('tokens', [])
 

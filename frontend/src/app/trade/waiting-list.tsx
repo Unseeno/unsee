@@ -1,11 +1,15 @@
 import { waitingBuys, type WaitingBuy } from '../belongings.ts'
 import { exactAmount } from '../chain.ts'
-import { stillToSend } from '../new-wallets.ts'
+import { amountToSend, ENTRIES, type Crossing } from '../entry.ts'
+import { Findings } from '../findings.tsx'
+import { asksForMoney, stillToSend, type Held } from '../new-wallets.ts'
 import { totalOf } from '../order.ts'
 import { CopyButton, Problem, useAction } from '../parts.tsx'
+import { isHeld } from '../stranger.ts'
 import { ETH } from '../tokens.ts'
 import { plural } from '../units.ts'
-import { dropBuy, failures, isWorthBuying, leaving, received, sendBuy, settleForLess } from '../waiting-buys.ts'
+import { switchTo } from '../wallet.ts'
+import { acceptTraces, crossingProblems, dropBuy, failures, isWorthBuying, leaving, received, sendBuy, settleForLess } from '../waiting-buys.ts'
 import { describeMission } from './mission-text.ts'
 
 /** Buys whose new wallets are still empty. */
@@ -27,11 +31,13 @@ export function WaitingList() {
   )
 }
 
+const NOTHING: Held = { wrapped: 0n, ether: 0n }
+
 function WaitingCard({ buy }: { buy: WaitingBuy }) {
   const { wallet, coin, draft, price } = buy
   const { isBusy, problem, run } = useAction()
-  const held = received.value[wallet]
-  const missing = stillToSend(totalOf(draft), held ?? { wrapped: 0n, ether: 0n })
+  const held = received.value[wallet] ?? NOTHING
+  const missing = stillToSend(totalOf(draft), held)
   const amount = exactAmount(missing, ETH)
   const failure = failures.value[wallet]
   const isLeaving = leaving.value === wallet
@@ -40,21 +46,48 @@ function WaitingCard({ buy }: { buy: WaitingBuy }) {
       <p class="order">{describeMission(draft, coin, price)}</p>
       {missing > 0n ? (
         <>
-          <p>
-            {held && held.ether > 0n ? 'Some of it is here. Still to send' : 'Send'} <strong>{amount} ETH</strong> to <span class="full-address">{wallet}</span>
-          </p>
-          <div class="choices">
-            <CopyButton text={wallet}>Copy the address</CopyButton>
-            <CopyButton text={amount}>Copy the amount</CopyButton>
-          </div>
+          {buy.crossing && <Crossed buy={buy} crossing={buy.crossing} />}
+          {asksForMoney(held, !!buy.crossing) && (
+            <>
+              <p>
+                {held.ether > 0n ? 'Some of it is here. Still to send' : 'Send'} <strong>{amount} ETH</strong> to <span class="full-address">{wallet}</span>
+              </p>
+              <div class="choices">
+                <CopyButton text={wallet}>Copy the address</CopyButton>
+                <CopyButton text={amount}>Copy the amount</CopyButton>
+              </div>
+            </>
+          )}
+          {!buy.crossing && (
+            <p>
+              Exchange doesn’t know Ink? Withdraw <strong>{exactAmount(amountToSend(missing), ETH)} ETH</strong> on {listNames(ENTRIES)} to the same address.
+              This page tests it there and carries it over.
+            </p>
+          )}
         </>
       ) : (
-        <p role="status">The money is here. {isLeaving ? 'Signing and sending it…' : departure(buy)}</p>
+        <>
+          <p role="status">The money is here. {status(buy, isLeaving)}</p>
+          {buy.findings && <Findings findings={buy.findings} />}
+        </>
       )}
-      <Problem>{failure ?? problem.value}</Problem>
+      {isHeld(buy) && (
+        <p>
+          Safer: don’t buy, and fill a new wallet straight from an exchange. The money stays in this one, and you can send it out in the{' '}
+          <a href="#wallet" onClick={() => switchTo(wallet)}>
+            wallet room
+          </a>.
+        </p>
+      )}
+      <Problem>{failure || (missing > 0n && crossingProblems.value[wallet]) || problem.value}</Problem>
       {!isLeaving && (
         <div class="choices">
-          {missing === 0n && (
+          {isHeld(buy) && (
+            <button class="quiet" type="button" disabled={isBusy.value} onClick={() => run(() => acceptTraces(buy))}>
+              Buy anyway
+            </button>
+          )}
+          {missing === 0n && buy.findings && !isHeld(buy) && (
             <button class="quiet" type="button" onClick={() => void sendBuy(wallet)}>
               {failure ? 'Try again' : 'Send it now'}
             </button>
@@ -71,6 +104,31 @@ function WaitingCard({ buy }: { buy: WaitingBuy }) {
       )}
     </li>
   )
+}
+
+/** Money that came in on another chain, and what the test said about it there. */
+function Crossed({ buy, crossing }: { buy: WaitingBuy; crossing: Crossing }) {
+  return (
+    <>
+      <p role="status">{progress(buy, crossing)}</p>
+      <Findings findings={crossing.findings} />
+    </>
+  )
+}
+
+function progress(buy: WaitingBuy, { from, deposit }: Crossing): string {
+  if (isHeld(buy)) return `Money arrived on ${from} and stays there, because a stranger could trace it:`
+  return deposit ? `Carried over from ${from}. It usually lands within a minute.` : `Money arrived on ${from}. Carrying it over…`
+}
+
+function listNames(entries: readonly { name: string }[]): string {
+  return new Intl.ListFormat('en', { type: 'disjunction' }).format(entries.map(({ name }) => name))
+}
+
+function status(buy: WaitingBuy, isLeaving: boolean): string {
+  if (isLeaving) return 'Signing and sending it…'
+  if (!buy.findings && !buy.ready) return 'Following it back the way a stranger would…'
+  return isHeld(buy) ? 'The buy is on hold, because a stranger could trace this wallet:' : `Stranger Test passed. ${departure(buy)}`
 }
 
 /** The parts of an order leave at different times, so nobody can tell that they belong together. */

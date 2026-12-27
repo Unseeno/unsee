@@ -64,14 +64,22 @@
             <li>Choose when to buy, and if you like, where to sell again. Then press the button and read what stays with you and what others will see.</li>
             <li><a href="/app/#credits/backup">Save a backup</a> before you send any money. The keys of the new wallets are only in this browser.</li>
             <li>The list “Waiting for money” shows an address and an amount for each wallet. Withdraw exactly that amount from your exchange, one withdrawal for each address. On Kraken, pick “ETH - Ink”. If less arrives because of a fee, send the rest or press “Buy with what is here”.</li>
+            <li>If your exchange doesn’t know Ink, withdraw on Base or OP Mainnet to the same address, with the amount the card shows for it. The page carries the money over to Ink with the bridge Across, which usually keeps well under 1%. Keep the page open until it has landed.</li>
+            <li>Before a buy leaves, the Stranger Test follows its money back. If a stranger could do the same, the buy stays on hold and tells you what gives you away. You decide whether it goes anyway.</li>
             <li>Keep the page open. When you split a buy, each part leaves up to 15 minutes after its money arrives, at a time of its own. A card that moved to “Your missions” is with our engine, and you can close the page.</li>
           </ol>
           <h3>Sell</h3>
           <ol>
             <li>On the finished buy, press “Open its wallet”. The app now acts as that wallet.</li>
             <li>Choose Sell. Do this for each wallet at a different time, and not all on the same day if you can wait.</li>
-            <li>To take the money out, send it from each wallet to the exchange separately. Ask the exchange for a new deposit address each time. Wallets that pay into the same address can be connected.</li>
+            <li>To take the money out, send it from each wallet to the exchange separately. Ask the exchange for a new deposit address each time, and never send to the address that paid you. The exchange wouldn’t know that the money is yours. Wallets that pay into the same address can be connected. The app warns you before a payment that ties your wallets together.</li>
           </ol>
+          <h3>What the Stranger Test can’t see</h3>
+          <ul>
+            <li>It looks at the first payments into a wallet, up to 60 days back, and at how much their sender paid out on the last day. It has no list of exchanges, so a busy sender could also be something else.</li>
+            <li>When money comes out of a contract, it can’t tell who started that payment, unless this page carried it over itself.</li>
+            <li>It doesn’t compare times and amounts across all wallets. A passed test means that no simple trail leads to you, not that nobody could ever find one.</li>
+          </ul>
           <h3>What gives you away</h3>
           <ul>
             <li>Paying a new wallet from one that people know, or paying two new wallets from the same address of yours.</li>
@@ -86,7 +94,7 @@
               <tr><th scope="row">Anyone</th><td data-label="What they know">Each finished trade: a wallet without a past, the coin, the amount and the time. They can guess that parts belong together, but the chain doesn’t say so.</td></tr>
               <tr><th scope="row">Your exchange</th><td data-label="What they know">Which wallets it paid for you, and so everything those wallets do.</td></tr>
               <tr><th scope="row">Our server</th><td data-label="What they know">The orders while they wait, their wallets, and that they came from one browser session. Not your name.</td></tr>
-              <tr><th scope="row">The Ink node</th><td data-label="What they know">Your IP address and the wallets your browser looks at. A VPN or Tor hides the IP address.</td></tr>
+              <tr><th scope="row">Public nodes</th><td data-label="What they know">Your IP address and the wallets your browser looks at on Ink, and on Base and OP Mainnet when it looks for money there. The bridge’s server learns the amount you carry over. A VPN or Tor hides the IP address.</td></tr>
             </tbody>
           </table>
         </section>

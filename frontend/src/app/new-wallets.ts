@@ -69,6 +69,11 @@ export function stillToSend(total: bigint, { wrapped, ether }: Held): bigint {
   return needed > ether ? needed - ether : 0n
 }
 
+/** Whether to show the amount to send. Someone whose money is still on another chain would pay twice. */
+export function asksForMoney({ wrapped, ether }: Held, isCrossing: boolean): boolean {
+  return !isCrossing || wrapped + ether > 0n
+}
+
 /** What each run can spend when a wallet starts with the money it has. */
 export function amountFrom(draft: MissionDraft, { wrapped, ether }: Held): bigint {
   const usable = wrapped + (ether > GAS_RESERVE ? ether - GAS_RESERVE : 0n)

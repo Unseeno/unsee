@@ -418,6 +418,23 @@ textarea::placeholder {
 
 /* Missions and deals under way */
 
+/* What the Stranger Test found. A trace stands out by its bar, not only by its weight. */
+
+.findings {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.findings .trace {
+  padding-left: 0.75rem;
+  border-left: 4px solid;
+  font-weight: 700;
+}
+
 .missions {
   display: grid;
   gap: 1.25rem;

@@ -2,6 +2,18 @@
 
 What changed in Unseeno, newest first. Everything listed here is live on https://unseeno.com/.
 
+## v0.5: The Stranger Test (27 December 2026)
+
+### New
+- Before a buy leaves a new wallet, the app follows its money back, the way a stranger would. If the trail leads to a person, the buy stays on hold and says what gives you away. You can still tell it to go.
+- The wallet room runs the same test on any fresh wallet.
+- Sending money out warns you when the payment would tie your wallets together, or when it goes back to the address that paid you.
+- If your exchange doesn’t know Ink, you can pay on Base or OP Mainnet. The money is tested there, and then carried over to the same wallet on Ink.
+
+### Changed
+- The privacy guide in the docs explains the test, and what it can’t see.
+- When a public node doesn’t answer the test, the app asks another one.
+
 ## v0.4.1: Fixes from a holder’s review (27 December 2026)
 
 ### New

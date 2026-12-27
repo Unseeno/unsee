@@ -1,11 +1,12 @@
 import { computed, signal } from '@preact/signals'
-import { createWalletClient, http, type Address, type Hex, type TransactionReceipt, type TypedDataDefinition } from 'viem'
+import { createPublicClient, createWalletClient, http, type Address, type Chain, type Hex, type TransactionReceipt, type TypedDataDefinition } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { ink } from 'viem/chains'
 import type { Call } from '../../../backend/src/chain/router.ts'
-import { freshWallets, needsBackup } from './belongings.ts'
+import { freshWallets, needsBackup, ownWallets } from './belongings.ts'
 import { browserStorage } from './browser-storage.ts'
 import { chain } from './chain.ts'
+import { throughNodes } from './nodes.ts'
 import { persisted } from './persisted.ts'
 import { RPC_URL } from './settings.ts'
 
@@ -43,7 +44,10 @@ export function resumeWallet(): void {
 function loadKit(): Promise<WalletKit> {
   kit ??= import('./wallet-kit.tsx').then(
     (loaded) => {
-      loaded.startKit((address) => (connected.value = address))
+      loaded.startKit((address) => {
+        connected.value = address
+        if (address && !ownWallets.value.includes(address)) ownWallets.update((known) => [...known, address])
+      })
       return loaded
     },
     (error) => {
@@ -98,6 +102,20 @@ export async function send({ target: to, value, data }: Call, { from, onSent }: 
   sentCount.value++
   if (receipt.status !== 'success') throw new Error('The transaction failed on the chain. Nothing was moved.')
   return receipt
+}
+
+/** Lets a fresh wallet send a transaction on another chain, where it has the same address, and waits for it. */
+export async function sendAbroad(from: Address, chain: Chain, nodes: readonly string[], { target: to, value, data }: Call): Promise<Hex> {
+  const fresh = freshWallets.value.find(({ address }) => address === from)
+  if (!fresh) throw new Error('The key of this wallet isn’t in this browser.')
+  const transport = throughNodes(nodes)
+  const node = createPublicClient({ chain, transport })
+  await node.call({ account: from, to, value, data })
+  await browserStorage.saved()
+  const hash = await createWalletClient({ account: privateKeyToAccount(fresh.key), chain, transport }).sendTransaction({ to, value, data })
+  const receipt = await node.waitForTransactionReceipt({ hash })
+  if (receipt.status !== 'success') throw new Error('The bridge refused the deposit. Nothing was moved.')
+  return hash
 }
 
 /** Accounts that delegate to code with EIP-7702 keep their own key, so they still work. */

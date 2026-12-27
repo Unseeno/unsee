@@ -1,23 +1,31 @@
 import { signal } from '@preact/signals'
-import type { Address } from 'viem'
+import { BaseError, type Address } from 'viem'
 import { isTrap } from '../../../backend/src/market/trap-watch.ts'
 import { inspectToken, prepareMission, sendMission, type ReadyMission } from './agent-desk.ts'
 import { waitingBuys, type WaitingBuy } from './belongings.ts'
 import { browserStorage } from './browser-storage.ts'
-import { readBalance } from './chain.ts'
+import { exactAmount, readBalance } from './chain.ts'
+import { carryOver, lookAbroad, type Arrival } from './crossing.ts'
+import { isTestedOn } from './entry.ts'
 import { amountFrom, departureOf, momentsFor, pauseUntil, splitAmount, spreadOut, stillToSend, type Held } from './new-wallets.ts'
 import { SMALL_TRADE, totalOf, type MissionDraft } from './order.ts'
 import { cancelSwaps } from './seaport.ts'
+import { testWallet } from './stranger-test.ts'
+import { isHeld } from './stranger.ts'
 import { ETH, WETH, type Token } from './tokens.ts'
 import { describeMission } from './trade/mission-text.ts'
 import { addFreshWallets, explain } from './wallet.ts'
 
 const SECONDS_BETWEEN_LOOKS = 5
+/** The public nodes of other chains are asked less often. */
+const SECONDS_BETWEEN_LOOKS_ABROAD = 15
 
 /** What each wallet has received so far. */
 export const received = signal<Record<Address, Held>>({})
 /** Why a buy with enough money didn’t go out. It waits for a person to try again. */
 export const failures = signal<Record<Address, string>>({})
+/** Why money on another chain hasn’t moved on yet. It is tried again without anyone asking. */
+export const crossingProblems = signal<Record<Address, string>>({})
 /** The wallet whose buy is being signed and sent. */
 export const leaving = signal<Address | undefined>(undefined)
 
@@ -40,13 +48,78 @@ export async function sendFundedBuys(): Promise<void> {
   const waiting = waitingBuys.value
   if (waiting.length === 0) return
   received.value = Object.fromEntries(await Promise.all(waiting.map(async ({ wallet }) => [wallet, await lookInto(wallet)] as const)))
+  await bringMoneyOver(waiting.filter(({ wallet, draft }) => stillToSend(totalOf(draft), received.value[wallet]!) > 0n))
   for (const buy of waiting) {
     const { wallet, draft } = buy
     if (failures.value[wallet] || stillToSend(totalOf(draft), received.value[wallet]!) > 0n) continue
+    const examined = await examine(buy)
+    if (!examined || isHeld(examined)) continue
     const leavesAt = departureOf(buy, Date.now())
     change(wallet, { leavesAt })
     if (leavesAt <= Date.now()) await sendBuy(wallet)
   }
+}
+
+let lastLookAbroad = 0
+
+/** Carries money that arrived on another chain to Ink. Money that a stranger could trace stays there until its owner decides. */
+async function bringMoneyOver(buys: readonly WaitingBuy[]): Promise<void> {
+  if (buys.length === 0 || Date.now() - lastLookAbroad < SECONDS_BETWEEN_LOOKS_ABROAD * 1_000) return
+  lastLookAbroad = Date.now()
+  const arrivals = await lookAbroad(buys.map(({ wallet }) => wallet))
+  // Another tab may have carried it, and then its problem is over here as well.
+  crossingProblems.value = Object.fromEntries(arrivals.map(({ wallet }) => [wallet, crossingProblems.value[wallet] ?? '']))
+  if (arrivals.length === 0) return
+  await navigator.locks.request('crossings', { ifAvailable: true }, async (lock) => {
+    if (!lock) return
+    for (const arrival of arrivals) await bringOver(arrival)
+  })
+}
+
+async function bringOver(arrival: Arrival): Promise<void> {
+  const { wallet, entry, short } = arrival
+  if (short > 0n) {
+    report(wallet, `The money on ${entry.name} is too little to carry over. Send at least ${exactAmount(short, ETH)} ETH more there.`)
+    return
+  }
+  // Another tab may have tested or carried it a moment ago.
+  waitingBuys.update((current) => current)
+  const buy = waitingBuys.value.find((other) => other.wallet === wallet)
+  if (!buy) return
+  try {
+    const crossing = isTestedOn(entry, buy.crossing) ? buy.crossing! : { from: entry.name, findings: await testWallet(wallet, entry) }
+    change(wallet, { crossing })
+    if (!isHeld({ crossing, isAccepted: buy.isAccepted })) {
+      const deposit = await carryOver(arrival)
+      if (deposit) change(wallet, { crossing: { ...crossing, deposit } })
+    }
+    report(wallet, '')
+  } catch (error) {
+    report(wallet, error instanceof BaseError ? `Carrying it over from ${entry.name} hasn’t worked yet. This page keeps trying.` : explain(error))
+  }
+}
+
+function report(wallet: Address, problem: string): void {
+  crossingProblems.value = { ...crossingProblems.value, [wallet]: problem }
+}
+
+/** Runs the Stranger Test on the money of a buy, once. Undefined when the node didn’t answer, and then the next look asks again. */
+async function examine(buy: WaitingBuy): Promise<WaitingBuy | undefined> {
+  if (buy.findings || buy.ready) return buy
+  try {
+    const findings = await testWallet(buy.wallet)
+    change(buy.wallet, { findings })
+    return { ...buy, findings }
+  } catch {
+    return undefined
+  }
+}
+
+/** Buys although a stranger could trace the money. */
+export async function acceptTraces({ wallet }: WaitingBuy): Promise<void> {
+  change(wallet, { isAccepted: true })
+  lastLookAbroad = 0
+  await sendFundedBuys()
 }
 
 /** Goes on while the tab is in the background, because that is where it is while someone visits their exchange. */
@@ -76,7 +149,8 @@ export async function sendBuy(wallet: Address): Promise<void> {
     // Another tab may have sent it a moment ago.
     waitingBuys.update((current) => current)
     const buy = waitingBuys.value.find((other) => other.wallet === wallet)
-    if (!buy) return
+    const examined = buy && (await examine(buy))
+    if (!examined || isHeld(examined)) return
     leaving.value = wallet
     const { [wallet]: _, ...otherFailures } = failures.value
     failures.value = otherFailures
