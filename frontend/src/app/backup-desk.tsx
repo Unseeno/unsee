@@ -1,3 +1,4 @@
+import { download } from './download.ts'
 import { useSignal } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
 import { openBackup, sealBackup } from './backup.ts'
@@ -24,7 +25,7 @@ export function BackupDesk() {
     // Cleared first, so that whatever arrives during the encryption brings the reminder back.
     needsBackup.update(() => false)
     try {
-      download(await sealBackup(exportBelongings(), password.value))
+      download('unseeno-backup.json', await sealBackup(exportBelongings(), password.value))
     } catch (error) {
       needsBackup.update(() => true)
       throw error
@@ -82,11 +83,4 @@ export function BackupDesk() {
       <Problem>{problem.value}</Problem>
     </section>
   )
-}
-
-function download(text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  const link = Object.assign(document.createElement('a'), { href: url, download: 'unseeno-backup.json' })
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }

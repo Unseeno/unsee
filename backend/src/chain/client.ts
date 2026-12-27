@@ -6,6 +6,8 @@ export function createInkClient(rpcUrl: string, pollingInterval = 1_000) {
 }
 
 export type InkClient = ReturnType<typeof createInkClient>
+/** Whatever reads contracts, however it reaches the chain. */
+export type ContractReader = Pick<InkClient, 'readContract'>
 
 export function createInkWallet(rpcUrl: string, account: LocalAccount) {
   return createWalletClient({ chain: ink, transport: http(rpcUrl), account })

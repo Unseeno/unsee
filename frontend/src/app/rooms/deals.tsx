@@ -19,11 +19,12 @@ import {
   type Message,
   type Offer,
 } from '../deals-desk.ts'
-import { holdings, refreshHoldings, spendable } from '../funds.ts'
+import { holdingOf, holdings, refreshHoldings, spendable } from '../funds.ts'
 import { LatestBlock } from '../latest-block.tsx'
 import { Account, CopyButton, Desk, MissingCredits, Problem, useAction, useRefresh } from '../parts.tsx'
 import { dealLink, type DealReference } from '../route.ts'
 import { ask } from '../sheet.ts'
+import { UNCLEAR_AMOUNT } from '../send-checks.ts'
 import { TokenField } from '../token-field.tsx'
 import { ETH, WETH, type Token } from '../tokens.ts'
 import { describeAmount, formatCredits, parseAmount, plural, timeLeft } from '../units.ts'
@@ -64,8 +65,9 @@ function OfferDesk() {
   const get = price.value && parseAmount(priceAmount.value, price.value.decimals)
   const named = buyer.value.trim()
   const isBuyerValid = named === '' || isAddress(named)
+  const mistake = offerMistake({ goods: goods.value, price: price.value, goodsAmount: goodsAmount.value, priceAmount: priceAmount.value, buyer: named })
   const offer: Offer | undefined =
-    goods.value && price.value && give && get && isBuyerValid
+    goods.value && price.value && give && get && isBuyerValid && !mistake
       ? {
           gives: { token: goods.value, amount: give },
           wants: { token: price.value, amount: get },
@@ -119,6 +121,7 @@ function OfferDesk() {
         </label>
       </div>
       {!isBuyerValid && <p class="warning">Enter the buyer’s full address, or leave it empty.</p>}
+      <Problem>{mistake}</Problem>
       <Problem>{problem.value}</Problem>
       {!account.value ? (
         <ConnectButton />
@@ -147,6 +150,23 @@ function OfferDesk() {
     </>
   )
   return <Desk mine={form} theirs={<>{record}<LatestBlock /></>} />
+}
+
+interface TypedOffer {
+  goods: Token | undefined
+  price: Token | undefined
+  goodsAmount: string
+  priceAmount: string
+  buyer: string
+}
+
+/** Offers that nobody could take, or that say something else than their maker thinks. */
+function offerMistake({ goods, price, goodsAmount, priceAmount, buyer }: TypedOffer): string | undefined {
+  const isUnclear = (typed: string, token: Token | undefined) => typed.trim() !== '' && !parseAmount(typed, (token ?? ETH).decimals)
+  if (isUnclear(goodsAmount, goods) || isUnclear(priceAmount, price)) return UNCLEAR_AMOUNT
+  if (goods && price && (goods.address === price.address || (goods === WETH && price === ETH))) return 'Both sides are the same token. Pick another one for what you want.'
+  if (account.value && isAddress(buyer) && isAddressEqual(buyer, account.value)) return 'That is your own address. Enter the buyer’s, or leave it empty.'
+  return undefined
 }
 
 function DealAmount({ label, value, onChange }: { label: string; value: string; onChange: (text: string) => void }) {
@@ -289,10 +309,19 @@ function DealAnswer({ view: { deal, status } }: { view: DealView }) {
   const { signed, wants } = deal
   const { seller, buyer } = signed.terms
   const reader = account.value
+  useRefresh(async () => reader && status === 'open' && refreshHoldings(reader, wants.token), 8, [reader, status])
+  const missing = holdingOf(wants.token) ? wants.amount - spendable(wants.token) : 0n
   if (status !== 'open') return <p class="verdict">{sharedStatusText(status)}</p>
   if (!reader) return <ConnectButton />
   if (isAddressEqual(reader, seller)) return <p class="verdict">This is your own deal. Send the link to your buyer.</p>
   if (buyer && !isAddressEqual(reader, buyer)) return <p class="verdict warning">The seller made this deal for another address, so you can’t take it.</p>
+  if (missing > 0n) {
+    return (
+      <p class="needs">
+        You are {describeAmount(missing, wants.token)} short in this wallet. <a href="#wallet">See your wallet</a>
+      </p>
+    )
+  }
   return (
     <button class="button" type="button" onClick={() => askTake(deal, reader)}>
       Pay {describeAmount(wants.amount, wants.token)}

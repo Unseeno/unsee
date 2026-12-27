@@ -27,10 +27,11 @@ import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Address } from 'viem'
 import { ink } from 'viem/chains'
-import { createConfig, http, WagmiProvider } from 'wagmi'
+import { createConfig, WagmiProvider } from 'wagmi'
 import { getAccount, getWalletClient, switchChain, watchAccount } from 'wagmi/actions'
 import { krakenWallet } from './kraken-wallet.ts'
-import { RPC_URL, WALLETCONNECT_PROJECT_ID } from './settings.ts'
+import { throughNodes } from './nodes.ts'
+import { NODES, WALLETCONNECT_PROJECT_ID } from './settings.ts'
 
 const APP_NAME = 'Unseeno'
 
@@ -39,7 +40,7 @@ const phoneWallets = [metaMaskWallet, okxWallet, trustWallet, rainbowWallet, bit
 
 const config = createConfig({
   chains: [ink],
-  transports: { [ink.id]: http(RPC_URL) },
+  transports: { [ink.id]: throughNodes(NODES) },
   // Wallets that are installed in this browser introduce themselves and come on top of this list.
   // Base is left out: it is a smart contract wallet, and those cannot sign for the agent.
   connectors: connectorsForWallets(

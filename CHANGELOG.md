@@ -2,16 +2,28 @@
 
 What changed in Unseeno, newest first. Everything listed here is live on https://unseeno.com/.
 
-## v0.6: Amounts and timing (27 December 2026)
+## v0.6: Amounts, timing and proof (28 December 2026)
 
 ### New
+- Every price condition is now sealed into the signature of its order. When the agent has traded, your browser reads the pool's price from the chain and tells you whether the condition really held, and how much of the pool's price arrived.
+- Save a receipt of a checked trade. Anyone can open it on the explorer page and repeat the check, without asking our server.
+- A guide in the Trade room leads you to your first mission and ticks off what is done. The docs explain it step by step.
+- The app tells you when you are offline, when Ink's public nodes don't answer, and when a buy is stuck and needs you.
 - The Stranger Test now compares amounts and times across your wallets. If money leaves one of them and nearly the same amount comes into another within a day, the buy stays on hold, because a stranger could match the two.
 - While a new wallet waits for money, its card warns you when the amount is too close to what you sent out that day, and says how long to wait.
 - Sending out nearly the same amount from two wallets within a day gets a warning first.
 - The server copies loaded credits every six hours, so a damaged database doesn’t take them with it. The copies hold no orders and no wallet addresses, and the last two are also kept encrypted outside the server.
 
 ### Changed
+- Error messages say what happened and what to do next. After an unconfirmed payment the app warns you before you pay twice.
+- Amounts and addresses are checked before your wallet opens: unclear numbers, token contracts, your own address, and too little left for the network fee.
+- When one public node of Ink fails, the app asks a second one.
 - The docs said that the database is never backed up. They now describe the copies of credits, and the weekly copy of the whole server that our hosting company makes.
+
+### Fixed
+- The wallet guide suggested moving profits to another fresh wallet. That ties the two together, so it now says to use a new deposit address at your exchange.
+- A mission that could not be read held up the news about all the others.
+- The trade list said "0 wallets" while it was still looking them up.
 
 ## v0.5: The Stranger Test (27 December 2026)
 

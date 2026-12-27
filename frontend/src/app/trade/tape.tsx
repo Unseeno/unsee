@@ -2,7 +2,7 @@ import { useSignal } from '@preact/signals'
 import { useEffect } from 'preact/hooks'
 import { isAddressEqual } from 'viem'
 import { EXPLORER_URL } from '../settings.ts'
-import { formatCap, formatUsd, shortAddress, shortAge } from '../units.ts'
+import { formatCap, formatUsd, plural, shortAddress, shortAge } from '../units.ts'
 import { account } from '../wallet.ts'
 import { capAt, openCoin, poolView } from './market.ts'
 
@@ -23,7 +23,7 @@ export function Tape() {
       <p>
         {trades.length === 0
           ? 'No trades to show yet.'
-          : `${wallets} ${wallets === 1 ? 'wallet' : 'wallets'} traded here last, and anyone can follow them. A waiting mission never shows up.`}
+          : `${wallets === 0 ? 'These wallets' : plural(wallets, 'wallet')} traded here last, and anyone can follow them. A waiting mission never shows up.`}
       </p>
       {trades.length > 0 && (
         <table>

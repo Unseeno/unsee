@@ -3,15 +3,14 @@ import { foundAbroad, freshWallets, ownWallets, paidBy, sentMoney } from './belo
 import type { Entry } from './entry.ts'
 import { ledgerOf } from './ledger.ts'
 import { followMoney } from './money-trail.ts'
-import { RPC_URL } from './settings.ts'
+import { NODES } from './settings.ts'
 import { joinFindings, judgeMoney, judgeTransfer, type Finding } from './stranger.ts'
 import { WETH } from './tokens.ts'
 import { judgeArrivals } from './twins.ts'
 
 const BLOCKS_PER_DAY = 86_400
 const MS_PER_DAY = 86_400_000
-const SPARE_INK_NODE = 'https://rpc-qnd.inkonchain.com'
-const inkLedger = ledgerOf([RPC_URL, SPARE_INK_NODE], WETH.address)
+const inkLedger = ledgerOf(NODES, WETH.address)
 
 const everyWallet = (): Address[] => [...freshWallets.value.map(({ address }) => address), ...ownWallets.value]
 

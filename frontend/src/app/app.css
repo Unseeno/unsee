@@ -637,8 +637,21 @@ textarea::placeholder {
   outline-offset: 3px;
 }
 
-.reminder {
+.reminders {
+  display: grid;
+  gap: 0.5rem;
   color: var(--blotter);
+}
+
+details > summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+details[open] > summary {
+  margin-bottom: 0.5rem;
 }
 
 .lonely {

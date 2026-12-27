@@ -1,16 +1,16 @@
 import { computed, signal } from '@preact/signals'
-import { createPublicClient, createWalletClient, http, type Address, type Chain, type Hex, type TransactionReceipt, type TypedDataDefinition } from 'viem'
+import { createPublicClient, createWalletClient, type Address, type Chain, type Hex, type ReplacementReturnType, type TransactionReceipt, type TypedDataDefinition } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { ink } from 'viem/chains'
 import type { Call } from '../../../backend/src/chain/router.ts'
 import { freshWallets, needsBackup, ownWallets } from './belongings.ts'
 import { browserStorage } from './browser-storage.ts'
 import { chain } from './chain.ts'
+import { NothingMovedError, UnconfirmedError } from './explain.ts'
 import { throughNodes } from './nodes.ts'
 import { persisted } from './persisted.ts'
-import { RPC_URL } from './settings.ts'
+import { NODES } from './settings.ts'
 
-const REJECTED = 4001
 /** Where wagmi remembers the wallet of the last visit. */
 const LAST_WALLET = 'wagmi.recentConnectorId'
 
@@ -98,9 +98,23 @@ export async function send({ target: to, value, data }: Call, { from, onSent }: 
   await browserStorage.saved()
   const hash = await client.sendTransaction({ account: client.account, chain: ink, to, value, data })
   onSent?.(hash)
-  const receipt = await chain.waitForTransactionReceipt({ hash })
+  return confirm(hash)
+}
+
+/** Whether something is sent and Ink hasn’t confirmed it yet, so there is nothing left to do in the wallet. */
+export const isConfirming = signal(false)
+
+async function confirm(hash: Hex): Promise<TransactionReceipt> {
+  let isCancelled = false
+  const onReplaced = ({ reason }: ReplacementReturnType) => (isCancelled = reason === 'cancelled')
+  isConfirming.value = true
+  const receipt = await chain.waitForTransactionReceipt({ hash, onReplaced }).catch(() => undefined)
+  isConfirming.value = false
   sentCount.value++
-  if (receipt.status !== 'success') throw new Error('The transaction failed on the chain. Nothing was moved.')
+  if (!receipt) throw new UnconfirmedError(hash)
+  // Wallets cancel by sending themselves nothing. That succeeds, but it is not what was asked for.
+  if (isCancelled) throw new NothingMovedError('You cancelled it in your wallet. Nothing was moved.')
+  if (receipt.status !== 'success') throw new NothingMovedError('The transaction failed on the chain. Nothing was moved.')
   return receipt
 }
 
@@ -121,10 +135,14 @@ export async function sendAbroad(from: Address, chain: Chain, nodes: readonly st
 /** Accounts that delegate to code with EIP-7702 keep their own key, so they still work. */
 const DELEGATION_PREFIX = '0xef0100'
 
+export async function isContract(address: Address): Promise<boolean> {
+  const code = await chain.getCode({ address })
+  return code !== undefined && !code.startsWith(DELEGATION_PREFIX)
+}
+
 /** Only a wallet with its own key can sign orders, and send payments that say what they are for. */
 export async function refuseContractWallet(address: Address): Promise<void> {
-  const code = await chain.getCode({ address })
-  if (code && !code.startsWith(DELEGATION_PREFIX)) throw new Error('This needs a wallet with its own key. Smart contract wallets don’t work here yet.')
+  if (await isContract(address)) throw new Error('This needs a wallet with its own key. Smart contract wallets don’t work here yet.')
 }
 
 export async function sign(typedData: { domain: object; types: object; primaryType: string; message: object }, signer?: Address): Promise<Hex> {
@@ -132,20 +150,10 @@ export async function sign(typedData: { domain: object; types: object; primaryTy
   return client.signTypedData({ ...(typedData as TypedDataDefinition), account: client.account })
 }
 
-/** What went wrong, in words for the person in front of the screen. */
-export function explain(error: unknown): string {
-  for (let cause = error as { code?: number; cause?: unknown } | undefined; cause; cause = cause.cause as typeof cause) {
-    if (cause.code === REJECTED) return 'You turned it down in your wallet. Nothing happened.'
-  }
-  const { shortMessage, message } = error as { shortMessage?: string; message?: string }
-  // The chat library puts the HTTP status in front of our server's own words.
-  return shortMessage ?? message?.replace(/^\d{3} /, '') ?? 'Something went wrong.'
-}
-
 async function openWallet(owner = account.value) {
   const fresh = freshWallets.value.find(({ address }) => address === owner)
   if (fresh) {
-    const client = createWalletClient({ account: privateKeyToAccount(fresh.key), chain: ink, transport: http(RPC_URL) })
+    const client = createWalletClient({ account: privateKeyToAccount(fresh.key), chain: ink, transport: throughNodes(NODES) })
     return { client, address: client.account.address }
   }
   if (!connected.value) throw new Error('Connect a wallet first.')

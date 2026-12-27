@@ -150,6 +150,25 @@
           <p>The engine lends the ETH for a trade while it settles. A single order that is bigger than its funds trades in parts, and the app tells you when a mission is too big.</p>
           <p>The number of runs, the time between them and the condition itself are kept by our engine, not by the chain.</p>
           <p>The condition is one of four: the price is below your number, the price is above it, the time has come for the next run, or an AI decides. A mission lasts 1 to 30 days and costs 1 credit per day, or 10 if an AI decides.</p>
+          <h3 id="agent-guide">Your first mission, step by step</h3>
+          <ol>
+            <li>Open the <a href="/app/#wallet">Wallet room</a> and make a fresh wallet, or connect your own at the top of the page.</li>
+            <li>Copy the address and withdraw a little ETH to it from your exchange, on the Ink network.</li>
+            <li>In the <a href="/app/#credits">Credits room</a>, buy credits and press Load. An order costs 1 credit for each day it may wait, and 7 days are set to begin with.</li>
+            <li>In the <a href="/app/#trade">Trade room</a>, pick a coin. Choose Buy or Sell, the amount, and when: now, at a price, repeated, or when the AI sees a good moment.</li>
+            <li>For “sell if it drops”, choose Sell, then At a price, and enter a price below today’s. The least you accept is set a little below it, because a falling price can jump.</li>
+            <li>Press the button. The blue side lists what stays with you, the white side what others will see. Sign only if you agree with both.</li>
+            <li>You can close the page now. The mission waits on our server, and its card tells you what happened when you come back.</li>
+          </ol>
+          <h3 id="check">Check that we kept to your condition</h3>
+          <p>Seaport enforces the least you accept. It can’t enforce the moment, because that is for our engine to pick. So you don’t have to trust us on it:</p>
+          <ol>
+            <li>When you sign, a hash of your condition goes into the order’s salt, together with a secret from your browser. Nobody can read it, and nobody can change it later.</li>
+            <li>After the trade, your browser reads the pool’s prices of the minute before from Ink’s public nodes. The mission’s card says whether your price was there, and how much of the pool’s price reached you.</li>
+            <li>Press Save the receipt to keep the proof. It holds the signed order, your condition and the trade, so share it only with people who may see them.</li>
+            <li>Anyone can open that file under <a href="/explorer/#recheck">Check a receipt</a>. It works without our server, and a changed receipt is refused.</li>
+          </ol>
+          <p>The check finds an early trade after it happened. It can’t prevent one, and it can’t tell who moved a price. Orders that the AI times have no price to check, so read its diary instead. Pressing Forget it here deletes the receipt from your browser.</p>
           <h3>Buy, then sell again</h3>
           <p>A buy can carry its own exit: a target above your price, a floor below it, or both. You sign the buy and the sell together, and the agent watches the exit as soon as the buy is through. It sells what that buy brought in. The percentages count from the price you buy at, before fees.</p>
           <p>A floor is not a guarantee. A crash can jump past it, and then the agent sells for up to 30% less than your floor. If the price falls further at once, or if time runs out, the coins stay in your wallet.</p>
@@ -284,6 +303,7 @@
             <li>Wallet balances, credit purchases, finished trades and settled deals are public.</li>
             <li>A finished agent trade shows the whole signed order, including your minimum. A blind table swap shows both accounts.</li>
             <li>Until the engine runs in an enclave that anyone can verify, whoever operates the server could technically read a waiting rule. They could also run an order before its condition holds, or give you no more than the minimum you signed. They can’t go below it, or take more than you signed.</li>
+            <li>Nothing stops an early trade beforehand, but it can’t be hidden. Your condition is sealed into the signature, so your browser finds an early trade, and a receipt proves it to others. The check covers the pool’s price in the minute before. It can’t tell who moved that price.</li>
             <li>In a thin pool someone can move the price up to your limit. The blind table’s 1% guard doesn’t stop a price that is held for several blocks.</li>
             <li>Every six hours the server copies loaded credits and the list of spent ones, so that a damaged database doesn’t take them with it. Only the last two copies stay, and they hold no orders, deals or wallet addresses. We also keep the last two, encrypted, on a computer of ours outside the server. That computer isn’t always on, so if the server’s disk dies, credits you loaded since its last copy are lost. Keep unspent credits in your browser.</li>
             <li>Our hosting company copies the whole server about once a week and keeps the last two copies. A rule that was waiting at that moment can stay in them for about two weeks after we erase it, together with the key that opens it.</li>

@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals'
+import { computed, signal } from '@preact/signals'
 import { BaseError, type Address } from 'viem'
 import { isTrap } from '../../../backend/src/market/trap-watch.ts'
 import { inspectToken, prepareMission, sendMission, type ReadyMission } from './agent-desk.ts'
@@ -7,6 +7,7 @@ import { browserStorage } from './browser-storage.ts'
 import { exactAmount, readBalance } from './chain.ts'
 import { carryOver, lookAbroad, type Arrival } from './crossing.ts'
 import { isTestedOn } from './entry.ts'
+import { explain } from './explain.ts'
 import { amountFrom, departureOf, momentsFor, pauseUntil, splitAmount, spreadOut, stillToSend, type Held } from './new-wallets.ts'
 import { SMALL_TRADE, totalOf, type MissionDraft } from './order.ts'
 import { cancelSwaps } from './seaport.ts'
@@ -14,7 +15,7 @@ import { testWallet } from './stranger-test.ts'
 import { isHeld, needsTest } from './stranger.ts'
 import { ETH, WETH, type Token } from './tokens.ts'
 import { describeMission } from './trade/mission-text.ts'
-import { addFreshWallets, explain } from './wallet.ts'
+import { addFreshWallets } from './wallet.ts'
 
 const SECONDS_BETWEEN_LOOKS = 5
 /** The public nodes of other chains are asked less often. */
@@ -26,6 +27,8 @@ export const received = signal<Record<Address, Held>>({})
 export const failures = signal<Record<Address, string>>({})
 /** Why money on another chain hasn’t moved on yet. It is tried again without anyone asking. */
 export const crossingProblems = signal<Record<Address, string>>({})
+/** Whether a buy can't go on without its owner. */
+export const needsDecision = computed(() => waitingBuys.value.some((buy) => isHeld(buy) || failures.value[buy.wallet] || crossingProblems.value[buy.wallet]))
 /** The wallet whose buy is being signed and sent. */
 export const leaving = signal<Address | undefined>(undefined)
 

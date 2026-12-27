@@ -8,18 +8,20 @@ import { inspectToken, prepareMission, sendMission, updatePrice, type Target } f
 import { exactAmount } from '../chain.ts'
 import { openServer, server } from '../config.ts'
 import { sessionCredits } from '../credits-desk.ts'
-import { balanceOf, deskFunds, holdings, refreshDeskFunds, refreshHoldings, reservedOf, spendable, wrapFor } from '../funds.ts'
+import { explain } from '../explain.ts'
+import { balanceOf, deskFunds, holdingOf, holdings, refreshDeskFunds, refreshHoldings, reservedOf, spendable, wrapFor } from '../funds.ts'
 import { SMALL_TRADE, deskLimit, isTiny, totalOf, type Condition, type MissionDraft } from '../order.ts'
 import { SPREAD_MINUTES, leastShare } from '../new-wallets.ts'
 import { MissingCredits, Problem, useAction, useRefresh } from '../parts.tsx'
 import { readAllowance } from '../seaport.ts'
+import { UNCLEAR_AMOUNT } from '../send-checks.ts'
 import { serverNotice } from '../server-notice.ts'
 import { ask } from '../sheet.ts'
 import { ETH, WETH, type Token } from '../tokens.ts'
 import { describeAmount, formatCap, formatChange, formatCredits, formatEthPrice, parseAmount, toEth, toWei } from '../units.ts'
 import { ConnectButton } from '../wallet-button.tsx'
 import { waitInNewWallets } from '../waiting-buys.ts'
-import { account, explain } from '../wallet.ts'
+import { account } from '../wallet.ts'
 import { canSellAgain, change, changeWhen, conditionOf, currentPrice, distanceOf, draft, missionOf, pickDistance, pickPrice, startOver, waitsAt, type Draft, type When } from './draft.ts'
 import { Choice, PercentPick, Pick } from './fields.tsx'
 import { capAt, openAddress, openCoin } from './market.ts'
@@ -329,6 +331,8 @@ function obstacleOf(mission: MissionDraft | undefined, target: Target | undefine
       </>
     )
   }
+  const missingInput = missingInputOf(target?.token)
+  if (missingInput) return <p class="needs">{missingInput}</p>
   if (!mission || !target || isTrap(target.check) || !(holdings.value || newWallets)) {
     return (
       <button class="button" type="submit" disabled>
@@ -362,6 +366,14 @@ function obstacleOf(mission: MissionDraft | undefined, target: Target | undefine
     )
   }
   return undefined
+}
+
+/** What the visitor still has to type before there is anything to send. */
+function missingInputOf(token: Token | undefined): string | undefined {
+  const { side, amount } = draft.value
+  if (side === 'sell' && token && holdingOf(token)?.amount === 0n) return `There is no ${token.symbol} in this wallet to sell. If it is in another wallet, switch to that one in the wallet room.`
+  if (amount.trim() === '') return `Type how much you want to ${side === 'buy' ? 'spend' : 'sell'}.`
+  return parseAmount(amount, side === 'buy' ? ETH.decimals : (token?.decimals ?? ETH.decimals)) ? undefined : UNCLEAR_AMOUNT
 }
 
 /** Works with what the ticket said when it was sent, even if the visitor opens another coin meanwhile. */
@@ -408,6 +420,8 @@ async function propose(inspected: Target, ticket: Draft, condition: Condition, a
       `We take ${openServer().protocolFeeBps / 100}% of each trade and the network cost. The least you accept already counts both in.`,
       'Your money stays in your wallet until then. If you spend it elsewhere, the agent can’t trade.',
       isStretched && `Your other missions count on ${describeAmount(reserved, spends)} too, and you don’t have enough for all. Whichever trades first gets it, and the rest wait.`,
+      (mission.trigger.kind === 'falls' || mission.trigger.kind === 'rises' || mission.exit) &&
+        'Seaport enforces that least amount. The moment is our engine’s to pick, so your condition is sealed into what you sign, and your browser checks every trade against it.',
       mission.exit && exitNote(mission, price),
     ]
       .filter(Boolean)

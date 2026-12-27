@@ -23,6 +23,7 @@ export function WaitingList() {
         Withdraw straight from an exchange, on the Ink network, one withdrawal for each wallet. Keep this page open: every buy leaves on its own once its
         money is here. <a href="#credits/backup">Save a backup</a> first, because the keys are only in this browser. <a href="/docs/#private">Read the guide</a>
       </p>
+      {waitingBuys.value.length > 1 && <p>Leave some time between the withdrawals. Payments that land minutes apart look like one person.</p>}
       <ul>
         {waitingBuys.value.map((buy) => (
           <WaitingCard key={buy.wallet} buy={buy} />
@@ -62,6 +63,17 @@ function WaitingCard({ buy }: { buy: WaitingBuy }) {
                 Exchange doesn’t know Ink? Withdraw <strong>{exactAmount(amountToSend(missing), ETH)} ETH</strong> on {listNames(ENTRIES)} to the same address.
                 This page tests it there and carries it over.
               </p>
+              <details>
+                <summary>Sent it, but nothing shows up?</summary>
+                <p>
+                  Exchanges often take a few minutes, and some hold a first withdrawal longer. Then check the network in your exchange’s history: it has to be{' '}
+                  {listNames([{ name: 'Ink' }, ...ENTRIES])}. On any other network the money isn’t lost. It is at the same address there, and{' '}
+                  <a href="#wallet" onClick={() => switchTo(wallet)}>
+                    the wallet room
+                  </a>{' '}
+                  shows the key that opens it in a wallet app.
+                </p>
+              </details>
             </>
           )}
         </>

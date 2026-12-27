@@ -5,7 +5,8 @@ import type { Address } from 'viem'
 import { openTab, pocketTotal, sessionCredits } from './credits-desk.ts'
 import { EXPLORER_URL } from './settings.ts'
 import { formatCredits, shortAddress } from './units.ts'
-import { explain, sentCount } from './wallet.ts'
+import { explain } from './explain.ts'
+import { sentCount } from './wallet.ts'
 
 /** The two halves of every room. Blue stays with the visitor, white is for everyone to read. */
 export function Desk({ mine, theirs }: { mine: ComponentChildren; theirs: ComponentChildren }) {
@@ -60,15 +61,18 @@ export function Problem({ children }: { children?: string | undefined }) {
 
 /** Copies a text and says so for a moment. */
 export function CopyButton({ text, children }: { text: string; children: string }) {
-  const isCopied = useSignal(false)
+  const outcome = useSignal<string | undefined>(undefined)
   const copy = async () => {
-    await navigator.clipboard.writeText(text)
-    isCopied.value = true
-    setTimeout(() => (isCopied.value = false), 2_000)
+    // Browsers inside other apps often refuse.
+    outcome.value = await navigator.clipboard.writeText(text).then(
+      () => 'Copied',
+      () => 'Can’t copy here. Select it by hand',
+    )
+    setTimeout(() => (outcome.value = undefined), 3_000)
   }
   return (
     <button class="button" type="button" onClick={copy}>
-      {isCopied.value ? 'Copied' : children}
+      {outcome.value ?? children}
     </button>
   )
 }

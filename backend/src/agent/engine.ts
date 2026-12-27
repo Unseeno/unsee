@@ -10,7 +10,7 @@ import { BlindTable, type Seat } from './blind-table.ts'
 import type { Job, JobStatus, JobStore } from './jobs.ts'
 import type { Operator } from './operator.ts'
 import { lowestWithTolerance } from './price-tolerance.ts'
-import { parseRule, type AgentRule, type PriceTrigger, type Trigger } from './rule.ts'
+import { isPriceReached, parseRule, type AgentRule, type Trigger } from './rule.ts'
 import type { Thinker } from './thinker.ts'
 import { amountSwapped, poolTradeCalls, type Desk } from './trade-calls.ts'
 
@@ -406,11 +406,6 @@ function isSold(mission: Mission): boolean {
 }
 
 const runsDoneOf = ({ rule, unitsFilled }: Mission): number => Math.floor((unitsFilled * rule.runs) / rule.order.units)
-
-function isPriceReached(trigger: PriceTrigger, price: bigint): boolean {
-  if (trigger.kind === 'price_outside') return price <= trigger.floor || price >= trigger.target
-  return trigger.kind === 'price_below' ? price <= trigger.price : price >= trigger.price
-}
 
 function nameOf(error: unknown): string {
   return error instanceof Error ? error.name : 'unknown error'

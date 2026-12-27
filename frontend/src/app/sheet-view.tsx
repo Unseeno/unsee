@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks'
 import { Problem } from './parts.tsx'
 import { agree, close, sheet } from './sheet.ts'
+import { isConfirming } from './wallet.ts'
 
 /** Asks for agreement by showing both sides of it, before any wallet opens. */
 export function SheetView() {
@@ -43,12 +44,14 @@ export function SheetView() {
           {current.note && <p class="note">{current.note}</p>}
           <Problem>{current.problem}</Problem>
           <div class="choices">
-            <button class="button" type="button" disabled={!!current.step} onClick={agree}>
-              {current.step ? `${current.step}…` : current.action}
-            </button>
+            {!current.isSent && (
+              <button class="button" type="button" disabled={!!current.step} onClick={agree}>
+                {current.step ? `${isConfirming.value ? 'Waiting for Ink to confirm it' : current.step}…` : current.action}
+              </button>
+            )}
             {!current.step && (
               <button class="quiet" type="button" onClick={close}>
-                Not now
+                {current.isSent ? 'Close' : 'Not now'}
               </button>
             )}
           </div>

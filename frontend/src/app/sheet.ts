@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals'
-import { explain } from './wallet.ts'
+import { explain, UnconfirmedError } from './explain.ts'
 
 /** What a person reads before agreeing to something that costs money or tells the world something. */
 export interface Agreement {
@@ -17,6 +17,8 @@ export interface Agreement {
 interface OpenSheet extends Agreement {
   step?: string
   problem?: string
+  /** The transaction is out, so offering it again could make someone pay twice. */
+  isSent?: boolean
 }
 
 export const sheet = signal<OpenSheet | undefined>(undefined)
@@ -33,7 +35,7 @@ export async function agree(): Promise<void> {
     await agreement.run(step)
     sheet.value = undefined
   } catch (error) {
-    sheet.value = { ...agreement, problem: explain(error) }
+    sheet.value = { ...agreement, problem: explain(error), isSent: error instanceof UnconfirmedError }
   }
 }
 

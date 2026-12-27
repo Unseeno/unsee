@@ -17,6 +17,14 @@ export interface Judgment {
 /** Prices are wei per whole token. `price_outside` holds at or below the floor, and at or above the target. */
 export type PriceTrigger = { kind: 'price_below' | 'price_above'; price: bigint } | { kind: 'price_outside'; floor: bigint; target: bigint }
 
+export const isPriceTrigger = (trigger: Trigger): trigger is PriceTrigger => trigger.kind.startsWith('price_')
+
+/** The engine trades by this test, and the browser checks finished trades with it. */
+export function isPriceReached(trigger: PriceTrigger, price: bigint): boolean {
+  if (trigger.kind === 'price_outside') return price <= trigger.floor || price >= trigger.target
+  return trigger.kind === 'price_below' ? price <= trigger.price : price >= trigger.price
+}
+
 /** `schedule` runs whenever the mission's interval allows it. */
 export type Trigger = PriceTrigger | { kind: 'schedule' } | Judgment
 
@@ -44,7 +52,7 @@ export interface AgentRule extends SignedOrder {
   exit?: Exit | undefined
 }
 
-const bytes32 = bytes.refine((value) => size(value) === 32)
+export const bytes32 = bytes.refine((value) => size(value) === 32)
 const uint = (bits: number) =>
   z
     .string()
@@ -62,7 +70,8 @@ const priceTriggers = [
   z.strictObject({ kind: z.enum(['price_below', 'price_above']), price }),
   z.strictObject({ kind: z.literal('price_outside'), floor: price, target: price }).refine(({ floor, target }) => floor < target),
 ] as const
-const order = z
+export const priceTriggerSchema = z.discriminatedUnion('kind', priceTriggers)
+export const orderSchema = z
   .strictObject({
     account: address,
     poolKey: poolKey.refine(isEthPool),
@@ -84,12 +93,12 @@ const ruleSchema: z.ZodType<AgentRule, unknown> = z
       z.strictObject({ kind: z.literal('schedule') }),
       z.strictObject({ kind: z.literal('judgment'), brief: z.string().max(MAX_BRIEF_LENGTH), diaryKey: bytes32 }),
     ]),
-    order,
+    order: orderSchema,
     signature: bytes,
     runs: z.int().min(1).max(MAX_RUNS),
     interval: smallUint(32),
     tableSeconds: z.int().min(0).max(86_400),
-    exit: z.strictObject({ trigger: z.discriminatedUnion('kind', priceTriggers), order, signature: bytes }).optional(),
+    exit: z.strictObject({ trigger: priceTriggerSchema, order: orderSchema, signature: bytes }).optional(),
   })
   // Runs of a repeated order are too coarse to match with another order, so waiting for one would be in vain.
   .refine(({ order, runs, tableSeconds }) => runs === 1 || (order.units === runs && tableSeconds === 0))
@@ -101,9 +110,11 @@ function isRoundTrip(buy: AgentOrder, sell: AgentOrder): boolean {
   return buy.zeroForOne && !sell.zeroForOne && buy.account === sell.account && isSamePool
 }
 
+/** Writes numbers the way the schemas read them. */
+export const toJson = (value: unknown): string => JSON.stringify(value, (_, part) => (typeof part === 'bigint' ? part.toString() : part))
+
 export function serializeRule(rule: AgentRule): Uint8Array {
-  const json = JSON.stringify(rule, (_, value) => (typeof value === 'bigint' ? value.toString() : value))
-  return new TextEncoder().encode(json)
+  return new TextEncoder().encode(toJson(rule))
 }
 
 export function parseRule(bytes: Uint8Array): AgentRule {

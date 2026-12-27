@@ -33,8 +33,13 @@ export async function refreshDeskFunds(): Promise<void> {
   deskFunds.value = await readBalance(ETH.address, openServer().operator)
 }
 
-export function balanceOf({ address }: Token): bigint {
-  return holdings.value?.find(({ token }) => isAddressEqual(token.address, address))?.amount ?? 0n
+export function balanceOf(token: Token): bigint {
+  return holdingOf(token)?.amount ?? 0n
+}
+
+/** Undefined until the token has been looked up. */
+export function holdingOf({ address }: Token): Holding | undefined {
+  return holdings.value?.find(({ token }) => isAddressEqual(token.address, address))
 }
 
 /** How much a signed order could spend. ETH counts, because it turns into WETH on the way. */

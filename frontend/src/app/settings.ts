@@ -1,10 +1,11 @@
 import { browserStorage } from './browser-storage.ts'
 import { createApiClient } from './api.ts'
 
-const DEFAULT_RPC_URL = 'https://rpc-gel.inkonchain.com'
+const INK_NODES = ['https://rpc-gel.inkonchain.com', 'https://rpc-qnd.inkonchain.com']
 const { VITE_API_URL, VITE_MARKET_URL, VITE_RPC_URL, VITE_WALLETCONNECT_PROJECT_ID } = import.meta.env as Record<string, string | undefined>
 
-export const RPC_URL = VITE_RPC_URL || DEFAULT_RPC_URL
+/** Ink's public nodes. The next one is asked when the one before doesn't answer. */
+export const NODES: readonly string[] = VITE_RPC_URL ? [VITE_RPC_URL] : INK_NODES
 export const EXPLORER_URL = 'https://explorer.inkonchain.com'
 /** Public prices come from a server of their own, which works before launch as well. */
 export const MARKET_URL = VITE_MARKET_URL || '/market'

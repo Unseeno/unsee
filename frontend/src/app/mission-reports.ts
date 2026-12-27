@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals'
-import type { Mission } from './belongings.ts'
+import type { Check, Mission } from './belongings.ts'
 
 export type MissionStatus = 'active' | 'done' | 'stopped' | 'expired' | 'invalid' | 'gone'
 
@@ -11,6 +11,8 @@ export interface MissionReport {
   received?: bigint
   /** What a round trip sold of the tokens it had bought. A big sale can take several trades. */
   sale?: { sold: bigint; returned: bigint }
+  /** Missing while nothing has traded, and when the chain could not be read that far back. */
+  check?: Check | undefined
 }
 
 /** A sale leaves up to this share of the tokens, because orders trade in steps. */

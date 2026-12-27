@@ -1,10 +1,11 @@
 import { signal, useSignal } from '@preact/signals'
 import type { ComponentType } from 'preact'
 import { useEffect } from 'preact/hooks'
-import { needsBackup } from './belongings.ts'
 import { loadConfig, server } from './config.ts'
+import { watchConnection } from './connection.ts'
 import { pocketTotal, refreshSession, sessionCredits } from './credits-desk.ts'
 import { useRefresh } from './parts.tsx'
+import { Reminders } from './reminders.tsx'
 import { CreditsRoom } from './rooms/credits.tsx'
 import { DealsRoom } from './rooms/deals.tsx'
 import { TradeRoom } from './rooms/trade.tsx'
@@ -30,6 +31,7 @@ const SECONDS_BETWEEN_CALLS = 10
 
 export function Shell() {
   const { room, deal } = route.value
+  useEffect(watchConnection, [])
   useEffect(() => {
     if (typeof server.value === 'object') return watchWaitingBuys()
   }, [server.value])
@@ -63,11 +65,7 @@ export function Shell() {
         <WalletButton />
       </header>
       <main id="main" class={room}>
-        {needsBackup.value && (
-          <p class="reminder">
-            This browser holds money that no backup has. <a href="#credits/backup">Save a backup</a>
-          </p>
-        )}
+        <Reminders room={room} />
         <div class="marquee">
           <h1>{headline}</h1>
           <canvas class="creature" id="mascot" aria-hidden="true" />

@@ -13,10 +13,11 @@ import { ask } from '../sheet.ts'
 import { rememberTransfer, testTransfer, testWallet } from '../stranger-test.ts'
 import type { Finding } from '../stranger.ts'
 import { TokenField } from '../token-field.tsx'
-import { ETH, type Token } from '../tokens.ts'
+import { amountProblem, recipientProblem } from '../send-checks.ts'
+import { ETH, WETH, type Token } from '../tokens.ts'
 import { describeAmount, parseAmount, shortAddress } from '../units.ts'
 import { ConnectButton } from '../wallet-button.tsx'
-import { account, freshWallet, makeFreshWallet, switchTo } from '../wallet.ts'
+import { account, freshWallet, isContract, makeFreshWallet, switchTo } from '../wallet.ts'
 
 /** Where someone gets a wallet without a past, fills it and empties it again. */
 export function WalletRoom() {
@@ -109,7 +110,8 @@ function Abroad({ wallet: { address } }: { wallet: FreshWallet }) {
     await carryOver(arrival)
     await look()
   }
-  useEffect(() => void look(), [])
+  // The public node of another chain may be busy. Opening the room again looks again.
+  useEffect(() => void look().catch(() => {}), [])
   if (waitingBuys.value.some(({ wallet }) => wallet === address)) return null
   return (
     <>
@@ -205,19 +207,22 @@ function SendOut() {
   const token = useSignal<Token>(ETH)
   const amount = useSignal('')
   const to = useSignal('')
+  const { isBusy, problem, run } = useAction()
   const held = holdings.value?.filter((holding) => mostToSend(holding) > 0n) ?? []
   if (held.length === 0) return null
   const chosen = held.find((holding) => holding.token.address === token.value.address) ?? held[0]!
   const value = parseAmount(amount.value, chosen.token.decimals)
   const recipient = to.value.trim()
-  const isReady = value !== undefined && value <= balanceOf(chosen.token) && isAddress(recipient)
+  const wrongAddress = recipientProblem(account.value!, recipient, [ETH, WETH, ...familiarTokens.value])
+  const wrongAmount = amountProblem(amount.value, chosen.token, mostToSend(chosen), chosen.amount)
+  const isReady = value !== undefined && !wrongAmount && !wrongAddress && isAddress(recipient)
 
   return (
     <form
       class="shop"
       onSubmit={(event) => {
         event.preventDefault()
-        if (isReady) askTransfer(chosen.token, value, recipient)
+        if (isReady) void run(() => askTransfer(chosen.token, value, recipient))
       }}
     >
       <h2>Send money out</h2>
@@ -252,10 +257,11 @@ function SendOut() {
           onInput={({ currentTarget }) => (to.value = currentTarget.value)}
         />
       </p>
-      {recipient !== '' && !isAddress(recipient) && <p class="warning">That isn’t a full, correct address.</p>}
-      {value !== undefined && value > balanceOf(chosen.token) && <p class="warning">There is only {describeAmount(chosen.amount, chosen.token)} in here.</p>}
+      <Problem>{wrongAmount}</Problem>
+      <Problem>{wrongAddress}</Problem>
+      <Problem>{problem.value}</Problem>
       <div class="choices">
-        <button class="button" type="submit" disabled={!isReady}>
+        <button class="button" type="submit" disabled={!isReady || isBusy.value}>
           Send
         </button>
         <button class="quiet" type="button" onClick={() => (amount.value = exactAmount(mostToSend(chosen), chosen.token))}>
@@ -266,16 +272,25 @@ function SendOut() {
   )
 }
 
-function askTransfer(token: Token, amount: bigint, to: Address): void {
+async function askTransfer(token: Token, amount: bigint, to: Address): Promise<void> {
   const from = account.value!
+  const isToContract = await isContract(to)
   const findings = testTransfer(from, to, token.address, amount)
   const isTraced = findings.some(({ isTrace }) => isTrace)
   ask({
     title: isTraced ? 'This would give you away' : `Send ${describeAmount(amount, token)} to ${shortAddress(to)}`,
     hidden: ['Nothing. A transfer is public.'],
-    visible: [...findings.map(({ text }) => text), `This wallet sent ${describeAmount(amount, token)} to ${to}.`, 'If people know that address is yours, they now know this wallet is too, with every trade it made.'],
-    note: 'Check that the other side takes this token on Ink. Nobody can bring a transfer back.',
-    action: isTraced ? 'Send it anyway' : 'Send',
+    visible: [
+      ...(isToContract ? [`That address is a contract, and not a person’s wallet. Unless you know that it takes ${token.symbol}, the money is lost.`] : []),
+      ...findings.map(({ text }) => text),
+      `This wallet sent ${describeAmount(amount, token)} to ${to}.`,
+      'If people know that address is yours, they now know this wallet is too, with every trade it made.',
+    ],
+    note:
+      token === WETH
+        ? 'Exchanges usually don’t credit WETH. Turn it into ETH in the trade room first. Nobody can bring a transfer back.'
+        : `Check that the other side takes ${token.symbol} on the Ink network. Nobody can bring a transfer back.`,
+    action: isTraced || isToContract ? 'Send it anyway' : 'Send',
     // Remembered as soon as it is out, or closing the page would make the next test blind to it.
     run: () => transfer(token, amount, to, () => rememberTransfer(from, to, token.address, amount)),
   })
@@ -290,7 +305,7 @@ function Public() {
       <ol>
         <li>Withdraw ETH from an exchange straight to the fresh address. At Kraken the network is called “ETH - Ink”. The one with kETH brings a different token.</li>
         <li>Never send to it from a wallet that people know is yours. One transfer ties the two together for good.</li>
-        <li>Take profits out to the exchange, or to another fresh wallet.</li>
+        <li>Take profits out to a new deposit address at your exchange. Sending to another wallet of yours ties the two together.</li>
       </ol>
       <p>The exchange still knows it was you, and our engine sees the address it trades for. An unusual amount can give a hint as well.</p>
       <LatestBlock />

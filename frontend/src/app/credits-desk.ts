@@ -9,6 +9,7 @@ import { credits, needsBackup, orders, session, type Order } from './belongings.
 import { chainTime } from './chain.ts'
 import { openServer } from './config.ts'
 import { eachInTurn } from './each.ts'
+import { explain, NothingMovedError, UnconfirmedError } from './explain.ts'
 import { handOver, pickCredits, totalOf } from './pocket.ts'
 import { refuseContractWallet, send, sign } from './wallet.ts'
 
@@ -47,7 +48,9 @@ export async function payFor(order: Order & { quote: Quote }, account: Address):
     // A wallet that speeds up a payment gives it another hash.
     notePayment(order, transactionHash)
   } catch (error) {
-    if (!isSent) forgetOrder(order)
+    // It may still arrive. The credits room keeps asking for it, so nobody has to pay again.
+    if (error instanceof UnconfirmedError) return
+    if (!isSent || error instanceof NothingMovedError) forgetOrder(order)
     throw error
   }
 }
@@ -57,8 +60,21 @@ export function notePayment(order: Order, paidBy: Hex | undefined): void {
   orders.update((current) => current.map((other) => (isSame(order, other) ? { ...other, paidBy } : other)))
 }
 
+/** Why credits that were paid for are not here yet. */
+export const collectProblem = signal<string | undefined>(undefined)
+
 /** Fetches the signed credits of every order. Safe to repeat after a lost connection or a reload. */
 export async function collectOrders(): Promise<void> {
+  try {
+    await collectEach()
+    collectProblem.value = undefined
+  } catch (error) {
+    collectProblem.value = explain(error)
+    throw error
+  }
+}
+
+async function collectEach(): Promise<void> {
   await eachInTurn(orders.value, async (order) => {
     if (order.claim) await collect(order, '/holders/claim', order.claim)
     else if (order.paidBy) await collect(order, '/credits/claim', { quote: order.quote, hash: order.paidBy })

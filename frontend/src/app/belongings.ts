@@ -11,6 +11,8 @@ import type { Crossing } from './entry.ts'
 import type { MissionDraft } from './order.ts'
 import type { Finding, SentMoney } from './stranger.ts'
 import type { Token } from './tokens.ts'
+import type { Proof } from './trade-proof.ts'
+import type { PledgedOrder, TradeReceipt } from './trade-receipt.ts'
 
 /** Credits that are paid for or claimed, but not signed yet. */
 export interface Order {
@@ -42,8 +44,24 @@ export interface Mission {
   expiresAt: number
   /** The price it waits for, in wei per whole token. Erased together with the sentence. */
   waitsAt?: bigint | undefined
+  /** What was agreed, to check the trades against. Erased when the check is done. */
+  terms?: Terms | undefined
+  /** What came out of that check. */
+  check?: Check | undefined
   /** Opens the diary of an agent that thinks. */
   diaryKeys?: SealKeys
+}
+
+export interface Terms {
+  operator: Address
+  entry: PledgedOrder
+  exit?: PledgedOrder | undefined
+}
+
+export interface Check {
+  proof: Proof
+  /** Lets others repeat the check. Only for orders that waited for a price. */
+  receipt?: TradeReceipt | undefined
 }
 
 export interface Deal {

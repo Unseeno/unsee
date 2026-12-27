@@ -1,7 +1,7 @@
 import { decodeFunctionData, encodeFunctionData, hashStruct, isAddressEqual, parseAbi, zeroAddress, zeroHash, type Address, type Hex } from 'viem'
 import { ink } from 'viem/chains'
 import { SEAPORT } from './addresses.ts'
-import type { InkClient } from './client.ts'
+import type { ContractReader } from './client.ts'
 
 const ITEM_FIELDS = 'uint8 itemType; address token; uint256 identifierOrCriteria; uint256 startAmount; uint256 endAmount'
 
@@ -145,7 +145,7 @@ export function decodeSettlement(data: Hex): Pick<Swap, 'offerer' | 'settler' | 
   }
 }
 
-export async function readSettlement(client: InkClient, hash: Hex, blockNumber?: bigint): Promise<{ isCancelled: boolean; filled: Fraction }> {
+export async function readSettlement(client: ContractReader, hash: Hex, blockNumber?: bigint): Promise<{ isCancelled: boolean; filled: Fraction }> {
   const [, isCancelled, numerator, denominator] = await client.readContract({
     address: SEAPORT,
     abi: seaportAbi,

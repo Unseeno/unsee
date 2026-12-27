@@ -3,13 +3,20 @@ import { useEffect, useRef } from 'preact/hooks'
 import { dissolve } from '../../demos/dissolve.ts'
 import type { DiaryEntry } from '../../../../backend/src/agent/thinker.ts'
 import { cancelOnChain, diaries, forgetMission, refreshDiary, refreshMissions, stopMission } from '../agent-desk.ts'
-import { freshWallets, missions, type Mission } from '../belongings.ts'
+import { credits, freshWallets, missions, type Check, type Mission } from '../belongings.ts'
 import { stillNeeds } from '../commitments.ts'
+import { sessionCredits } from '../credits-desk.ts'
+import { download } from '../download.ts'
+import { firstSteps } from '../first-steps.ts'
 import { balanceOf, holdings } from '../funds.ts'
 import { meltMascot, prefersStillness } from '../mascot.ts'
 import { reports, type MissionReport } from '../mission-reports.ts'
 import { Problem, useAction, useRefresh } from '../parts.tsx'
+import { EXPLORER_URL } from '../settings.ts'
 import { ask } from '../sheet.ts'
+import { proofText } from '../trade-proof.ts'
+import { writeReceipt } from '../trade-receipt.ts'
+import { ETH, WETH } from '../tokens.ts'
 import { describeAmount } from '../units.ts'
 import { account, switchTo } from '../wallet.ts'
 import { reportText } from './mission-text.ts'
@@ -20,7 +27,7 @@ export function Missions() {
     <section class="missions">
       <h2>Your missions</h2>
       {missions.value.length === 0 ? (
-        <p>None yet. One you send waits here, and nowhere on the chain.</p>
+        <FirstSteps />
       ) : (
         <ul>
           {missions.value.map((mission) => (
@@ -32,6 +39,38 @@ export function Missions() {
   )
 }
 
+/** Guides people to their first mission. The one after it needs no guide. */
+function FirstSteps() {
+  const steps = firstSteps({
+    hasWallet: account.value !== undefined,
+    eth: holdings.value && balanceOf(ETH) + balanceOf(WETH),
+    pocket: credits.value.length,
+    loaded: sessionCredits.value ?? 0,
+  })
+  const next = steps.find(({ isDone }) => !isDone)
+  return (
+    <>
+      <p>None yet. One you send waits here, and nowhere on the chain. This is how you get there:</p>
+      <ol class="first-steps">
+        {steps.map((step) => (
+          <li key={step.title} class={step.isDone ? 'done' : undefined} aria-current={step === next ? 'step' : undefined}>
+            <strong>{step.title}</strong>
+            {step.isDone && <span> Done</span>}
+            {step === next && (
+              <p>
+                {step.text} {step.link && <a href={step.link.href}>{step.link.label}</a>}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p>
+        <a href="/docs/#agent-guide">Read the full guide</a>
+      </p>
+    </>
+  )
+}
+
 const isActive = (report: MissionReport | undefined) => !report || report.status === 'active'
 
 function MissionCard({ mission, report }: { mission: Mission; report: MissionReport | undefined }) {
@@ -40,6 +79,7 @@ function MissionCard({ mission, report }: { mission: Mission; report: MissionRep
   const words = useSignal('')
   const { isBusy, problem, run } = useAction()
   const isWorking = isActive(report)
+  const check = mission.check ?? report?.check
   const isElsewhere = account.value !== mission.account && freshWallets.value.some(({ address }) => address === mission.account)
   const isOwn = holdings.value && account.value === mission.account
   const missing = isOwn ? stillNeeds(mission, mission.spends, report) - balanceOf(mission.spends) : 0n
@@ -61,6 +101,7 @@ function MissionCard({ mission, report }: { mission: Mission; report: MissionRep
       <p class="report" role="status">
         {reportText(mission, report, Date.now() / 1_000)}
       </p>
+      {check && <CheckResult check={check} />}
       {missing > 0n && <p class="hint">Your wallet is {describeAmount(missing, mission.spends)} short. It can’t finish until the money is there.</p>}
       {mission.diaryKeys && <Diary mission={mission} isWorking={isWorking} />}
       <Problem>{problem.value}</Problem>
@@ -88,6 +129,25 @@ function MissionCard({ mission, report }: { mission: Mission; report: MissionRep
         )}
       </div>
     </li>
+  )
+}
+
+/** The chain's word for it, not the server's. */
+function CheckResult({ check: { proof, receipt } }: { check: Check }) {
+  return (
+    <p class={proof.early ? 'problem' : 'hint'}>
+      {proofText(proof)}{' '}
+      {proof.early && (
+        <a href={`${EXPLORER_URL}/tx/${proof.early}`} target="_blank" rel="noreferrer">
+          See the trade
+        </a>
+      )}{' '}
+      {receipt && (
+        <button class="quiet" type="button" onClick={() => download('unseeno-receipt.json', writeReceipt(receipt))}>
+          Save the receipt
+        </button>
+      )}
+    </p>
   )
 }
 

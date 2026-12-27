@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals'
 import type { Address, Hex } from 'viem'
 import type { DiaryPage } from '../../../backend/src/agent/mind-store.ts'
-import { serializeRule } from '../../../backend/src/agent/rule.ts'
+import { isPriceTrigger, serializeRule } from '../../../backend/src/agent/rule.ts'
 import type { DiaryEntry } from '../../../backend/src/agent/thinker.ts'
 import { SEAPORT } from '../../../backend/src/chain/addresses.ts'
 import { toSwap } from '../../../backend/src/chain/agent-order.ts'
@@ -11,7 +11,7 @@ import type { TokenCheck } from '../../../backend/src/chain/token-check.ts'
 import { receivedBy } from '../../../backend/src/chain/token-receipts.ts'
 import { generateSealKeys, openSealed, seal, type SealKeys } from '../../../backend/src/crypto/sealed-box.ts'
 import { ApiError } from './api.ts'
-import { missions, session, type Mission } from './belongings.ts'
+import { missions, session, type Check, type Mission } from './belongings.ts'
 import { chain, chainTime, readPrice, readToken } from './chain.ts'
 import { openServer } from './config.ts'
 import { refreshSession } from './credits-desk.ts'
@@ -20,6 +20,8 @@ import { rangesOfChange } from './history.ts'
 import { isFinal, reports, type MissionReport, type MissionStatus } from './mission-reports.ts'
 import { composeExit, composeMission, totalOf, type MissionDraft } from './order.ts'
 import { cancelSwaps, readCounter, signSwap } from './seaport.ts'
+import { checkTrades } from './trade-check.ts'
+import { pledge } from './trade-receipt.ts'
 import { WETH, type Token } from './tokens.ts'
 import { refuseContractWallet } from './wallet.ts'
 
@@ -70,8 +72,10 @@ export async function prepareMission(draft: MissionDraft, { token, poolKey, pric
   await refuseContractWallet(account)
   const [counter, now, sentAfter, diaryKeys] = await Promise.all([readCounter(account), chainTime(), chain.getBlockNumber(), generateSealKeys()])
   const { decimals } = token
-  const rule = composeMission(draft, { account, poolKey, price, decimals, counter, now }, diaryKeys.publicKey)
-  const sale = draft.exit && { trigger: draft.exit, order: composeExit(draft.exit, rule.order, decimals, draft.tolerancePercent) }
+  const composed = composeMission(draft, { account, poolKey, price, decimals, counter, now }, diaryKeys.publicKey)
+  const entry = pledge(composed.order, isPriceTrigger(composed.trigger) ? composed.trigger : undefined)
+  const rule = { ...composed, order: entry.order }
+  const sale = draft.exit && pledge(composeExit(draft.exit, rule.order, decimals, draft.tolerancePercent), draft.exit)
   const [spends, receives] = draft.side === 'buy' ? [WETH, token] : [token, WETH]
 
   await makeSpendable(spends, totalOf(draft), account, step)
@@ -80,7 +84,7 @@ export async function prepareMission(draft: MissionDraft, { token, poolKey, pric
   const swap = toSwap(rule.order, operator)
   const signature = await signSwap(swap)
   const saleSwap = sale && toSwap(sale.order, operator)
-  const exit = sale && saleSwap && { ...sale, signature: await signSwap(saleSwap) }
+  const exit = draft.exit && sale && saleSwap && { trigger: draft.exit, order: sale.order, signature: await signSwap(saleSwap) }
 
   return {
     sealedRule: await seal(enginePublicKey, serializeRule({ ...rule, signature, exit })),
@@ -97,6 +101,7 @@ export async function prepareMission(draft: MissionDraft, { token, poolKey, pric
       runs: rule.runs,
       expiresAt: Number(rule.order.deadline),
       waitsAt: 'price' in rule.trigger ? rule.trigger.price : undefined,
+      terms: { operator, entry, exit: sale },
       ...(rule.trigger.kind === 'judgment' && { diaryKeys }),
     },
   }
@@ -118,15 +123,28 @@ export async function refreshMissions(): Promise<void> {
     missions.value.map(async (mission) => {
       const known = reports.value[mission.id]
       if (known && isFinal(mission, known)) return [mission.id, known] as const
-      return [mission.id, await report(mission)] as const
+      // One that can't be read keeps its last report, and doesn't hold up the others.
+      return [mission.id, await report(mission).catch(() => known)] as const
     }),
   )
-  reports.value = Object.fromEntries(entries)
+  reports.value = Object.fromEntries(entries.flatMap(([id, found]) => (found ? [[id, found]] : [])))
   const isOver = ({ id }: Mission) => reports.value[id] !== undefined && reports.value[id].status !== 'active'
   // What was signed stays with a stopped mission, which can still be cancelled on the chain.
   const swapsLeft = ({ id, swaps }: Mission) => (reports.value[id]?.status === 'stopped' ? swaps : [])
-  const erase = (mission: Mission): Mission => ({ ...mission, sentence: '', waitsAt: undefined, swaps: swapsLeft(mission) })
-  if (missions.value.some((mission) => mission.sentence && isOver(mission))) {
+  // The terms stay until the trades have been checked against them.
+  const isChecked = (mission: Mission) => {
+    const report = reports.value[mission.id]
+    return report !== undefined && isFinal(mission, report) && (report.check !== undefined || report.spent === undefined)
+  }
+  const erase = (mission: Mission): Mission => ({
+    ...mission,
+    sentence: '',
+    waitsAt: undefined,
+    swaps: swapsLeft(mission),
+    check: mission.check ?? reports.value[mission.id]?.check,
+    terms: isChecked(mission) ? undefined : mission.terms,
+  })
+  if (missions.value.some((mission) => (mission.sentence || (mission.terms && isChecked(mission))) && isOver(mission))) {
     missions.update((current) => current.map((mission) => (isOver(mission) ? erase(mission) : mission)))
   }
 }
@@ -160,7 +178,8 @@ export function forgetMission({ id }: Mission): void {
   missions.update((current) => current.filter((mission) => mission.id !== id))
 }
 
-async function report({ id, orderHash, exitHash, account, sentAfter, runs, receives, spends }: Mission): Promise<MissionReport> {
+async function report(mission: Mission): Promise<MissionReport> {
+  const { id, orderHash, exitHash, account, sentAfter, runs, receives, spends } = mission
   const [status, entry, exit] = await Promise.all([
     readStatus(id),
     readTrades(orderHash, account, receives, sentAfter),
@@ -171,7 +190,17 @@ async function report({ id, orderHash, exitHash, account, sentAfter, runs, recei
     runs: Math.floor(entry.share * runs + ROUNDING),
     ...(entry.share > 0 && { spent: entry.spent, received: entry.received }),
     ...(exit && exit.share > 0 && { sale: { sold: exit.spent, returned: exit.received } }),
+    // The mission is reported even when its trades can’t be checked right now.
+    check: mission.check ?? (await check(mission, entry, exit || undefined).catch(() => undefined)),
   }
+}
+
+async function check({ terms }: Mission, entry: Trades, exit: Trades | undefined): Promise<Check | undefined> {
+  if (!terms || entry.hashes.length === 0) return undefined
+  const orders = [{ ...terms.entry, trades: entry.hashes }, ...(terms.exit && exit ? [{ ...terms.exit, trades: exit.hashes }] : [])]
+  const receipt = { operator: terms.operator, orders }
+  const proof = await checkTrades(receipt)
+  return { proof, receipt: proof.condition === 'none' ? undefined : receipt }
 }
 
 async function readStatus(id: string): Promise<MissionStatus> {
@@ -188,6 +217,7 @@ interface Trades {
   share: number
   spent: bigint
   received: bigint
+  hashes: Hex[]
 }
 
 /** A share like 0.29 of 100 runs comes out a hair below 29. */
@@ -214,9 +244,11 @@ async function readTrades(hash: Hex, account: Address, receives: Token, sentAfte
     ),
   )
   const settlements = found.flat().filter(({ args }) => args.orderHash === hash)
-  const receipts = await Promise.all([...new Set(settlements.map(({ transactionHash }) => transactionHash))].map((hash) => chain.getTransactionReceipt({ hash })))
+  const hashes = [...new Set(settlements.map(({ transactionHash }) => transactionHash))]
+  const receipts = await Promise.all(hashes.map((hash) => chain.getTransactionReceipt({ hash })))
   const trades = {
     share,
+    hashes,
     spent: settlements.reduce((sum, { args }) => sum + args.offer[0]!.amount, 0n),
     // The agent passes on more than the signed minimum when the market gives more, so only the transfers tell.
     received: receipts.reduce((sum, { logs }) => sum + receivedBy(logs, receives.address, account), 0n),

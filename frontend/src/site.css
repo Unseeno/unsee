@@ -9,7 +9,8 @@
   --copy: clamp(1.125rem, 1.5vw, 1.375rem);
 }
 
-html {
+/* Smooth for clicks on this page. A link from elsewhere jumps, or it would miss when the fonts arrive. */
+html:focus-within {
   scroll-behavior: smooth;
 }
 
@@ -523,6 +524,55 @@ main > .opening {
 
 .pitch .button {
   margin-top: 1.25rem;
+}
+
+/* Checking a receipt */
+
+.recheck {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 1.5rem 3rem;
+  align-items: start;
+}
+
+.recheck > div {
+  font-size: var(--copy);
+}
+
+.recheck .button {
+  position: relative;
+  display: inline-block;
+  margin-top: 1.25rem;
+  cursor: pointer;
+}
+
+.recheck input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.recheck .button:focus-within {
+  outline: 3px solid currentcolor;
+  outline-offset: 3px;
+}
+
+.recheck .verdict {
+  margin-top: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.recheck .verdict.broken {
+  padding-left: 0.875rem;
+  border-left: 6px solid;
+  font-weight: 700;
+}
+
+@media (max-width: 52rem) {
+  .recheck {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 main > :is(.agent, .table, .chat, .crowd, .deal) {
@@ -1627,7 +1677,7 @@ footer .full-address {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
+  html:focus-within {
     scroll-behavior: auto;
   }
 

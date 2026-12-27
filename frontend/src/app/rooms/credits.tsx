@@ -6,7 +6,7 @@ import { BackupDesk } from '../backup-desk.tsx'
 import { orders, type Order } from '../belongings.ts'
 import { readBalance, readToken } from '../chain.ts'
 import { openServer } from '../config.ts'
-import { claimHolderCredits, collectOrders, forgetOrder, notePayment, openTab, payFor, pocketTotal, quoteCredits, readAllowance, refreshSession, sessionCredits } from '../credits-desk.ts'
+import { claimHolderCredits, collectOrders, collectProblem, forgetOrder, notePayment, openTab, payFor, pocketTotal, quoteCredits, readAllowance, refreshSession, sessionCredits } from '../credits-desk.ts'
 import { Account, Desk, Problem, useAction, useRefresh } from '../parts.tsx'
 import { ask } from '../sheet.ts'
 import { ETH, type Token } from '../tokens.ts'
@@ -19,8 +19,8 @@ const DOLLARS_PER_CREDIT = 0.01
 
 export function CreditsRoom() {
   useRefresh(async () => {
-    await refreshSession()
-    await collectOrders()
+    // One of them failing is no reason to leave out the other.
+    await Promise.allSettled([refreshSession(), collectOrders()])
   }, 8)
   return (
     <>
@@ -34,6 +34,7 @@ export function CreditsRoom() {
 function Pocket() {
   const { isBusy, problem, run } = useAction()
   const pocket = pocketTotal.value
+  const underway = orders.value.filter(({ claim, paidBy }) => claim || paidBy)
   return (
     <>
       <h2>Ready to spend</h2>
@@ -51,7 +52,18 @@ function Pocket() {
       ) : (
         <p>Credits you buy or earn land here first.</p>
       )}
-      {orders.value.some(({ claim, paidBy }) => claim || paidBy) && <p role="status">Fetching credits that are on their way…</p>}
+      {underway.length > 0 && <p role="status">Fetching credits that are on their way…</p>}
+      {underway.length > 0 && collectProblem.value && (
+        <>
+          <Problem>{collectProblem.value}</Problem>
+          <p>This page keeps trying, so don’t pay again.</p>
+          {underway.filter(({ paidBy }) => paidBy).map((order) => (
+            <button key={order.paidBy} class="quiet" type="button" onClick={() => notePayment(order, undefined)}>
+              Enter another transaction than {shortHash(order.paidBy!)}
+            </button>
+          ))}
+        </>
+      )}
       {orders.value.filter(({ claim, paidBy }) => !claim && !paidBy).map((order) => (
         <LostPayment key={order.blinded[0]!.blindedMessage} order={order} />
       ))}
@@ -64,7 +76,8 @@ function Pocket() {
 function LostPayment({ order }: { order: Order }) {
   const { problem, run } = useAction()
   const look = async (hash: string) => {
-    if (!isHash(hash)) return
+    if (hash === '') return
+    if (!isHash(hash)) throw new Error('That isn’t a transaction hash. It starts with 0x and has 66 characters.')
     notePayment(order, hash)
     await collectOrders()
   }
@@ -74,12 +87,25 @@ function LostPayment({ order }: { order: Order }) {
         Did you pay and get nothing? Paste the transaction hash from your wallet.
         <input type="text" autocomplete="off" spellcheck={false} placeholder="0x…" onInput={({ currentTarget }) => void run(() => look(currentTarget.value.trim()))} />
       </label>
-      <button class="quiet" type="button" onClick={() => forgetOrder(order)}>
+      <button class="quiet" type="button" onClick={() => askForget(order)}>
         I never paid
       </button>
       <Problem>{problem.value}</Problem>
     </div>
   )
+}
+
+const shortHash = (hash: string) => `${hash.slice(0, 8)}…${hash.slice(-4)}`
+
+function askForget(order: Order): void {
+  ask({
+    title: 'Forget this payment?',
+    hidden: ['That you once asked for these credits.'],
+    visible: ['Nothing new.'],
+    note: 'Look in your wallet first. If you did pay, this throws away the only way to get those credits, and we can’t bring it back.',
+    action: 'I never paid, forget it',
+    run: async () => forgetOrder(order),
+  })
 }
 
 function Shop() {
@@ -187,6 +213,7 @@ function HolderCredits({ project }: { project: Address }) {
       <h2>Hold $UNSEE, get free refills</h2>
       <p>Holders share 1,000 credits every day. Nothing to lock and nothing to send: your tokens stay in your wallet.</p>
       {!owner && <ConnectButton />}
+      {owner && !known && <p role="status">Looking up what you hold…</p>}
       {known && (
         <div class="columns">
           <div>
