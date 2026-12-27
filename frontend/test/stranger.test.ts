@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { Address } from 'viem'
 import { test } from 'node:test'
-import { isHeld, joinFindings, needsTest, judgeMoney, judgeTransfer } from '../src/app/stranger.ts'
+import { isHeld, joinFindings, needsTest, judgeMoney, judgeTransfer, verdict } from '../src/app/stranger.ts'
 
 const A = '0x00000000000000000000000000000000000000A1'
 const B = '0x00000000000000000000000000000000000000b2'
@@ -88,6 +88,14 @@ test('a trace on another chain holds the buy before its money crosses', () => {
   assert.equal(isHeld({ crossing: { findings: [trace] } }), true)
   assert.equal(isHeld({ crossing: { findings: [trace] }, isAccepted: true }), false)
   assert.equal(isHeld({}), false)
+})
+
+test('a buy that goes on in spite of a trace never reads as passed', () => {
+  const trace = { isTrace: true, text: 'paid by a person' }
+  assert.equal(verdict({ findings: [{ isTrace: false, text: 'other money' }] }), 'Stranger Test passed.')
+  assert.equal(verdict({ findings: [trace], isAccepted: true }), 'You chose to buy, although a stranger could trace this wallet.')
+  assert.equal(verdict({ crossing: { findings: [trace] }, isAccepted: true }), 'You chose to buy, although a stranger could trace this wallet.')
+  assert.equal(verdict({ findings: [trace] }), 'The buy is on hold, because a stranger could trace this wallet:')
 })
 
 test('what the bridge hides on Ink is known from the chain before it', () => {

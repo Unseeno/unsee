@@ -103,7 +103,17 @@ export interface Examined {
 
 /** Whether a buy waits until its owner has read what gives them away. */
 export function isHeld({ findings, crossing, isAccepted }: Examined): boolean {
-  return !isAccepted && !!(findings ?? crossing?.findings)?.some(({ isTrace }) => isTrace)
+  return !isAccepted && hasTrace({ findings, crossing })
+}
+
+function hasTrace({ findings, crossing }: Examined): boolean {
+  return !!(findings ?? crossing?.findings)?.some(({ isTrace }) => isTrace)
+}
+
+/** What the card of a tested buy says about it. */
+export function verdict(buy: Examined): string {
+  if (isHeld(buy)) return 'The buy is on hold, because a stranger could trace this wallet:'
+  return hasTrace(buy) ? 'You chose to buy, although a stranger could trace this wallet.' : 'Stranger Test passed.'
 }
 
 /** Whether the money has to be looked at before it moves. An earlier look doesn't cover what came in since. */

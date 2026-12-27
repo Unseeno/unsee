@@ -5,7 +5,7 @@ import { Findings } from '../findings.tsx'
 import { asksForMoney, stillToSend, type Held } from '../new-wallets.ts'
 import { totalOf } from '../order.ts'
 import { CopyButton, Problem, useAction } from '../parts.tsx'
-import { isHeld } from '../stranger.ts'
+import { isHeld, verdict } from '../stranger.ts'
 import { ETH } from '../tokens.ts'
 import { warnAboutAmount } from '../twins.ts'
 import { plural } from '../units.ts'
@@ -140,7 +140,7 @@ function listNames(entries: readonly { name: string }[]): string {
 function status(buy: WaitingBuy, isLeaving: boolean): string {
   if (isLeaving) return 'Signing and sending it…'
   if (!buy.findings && !buy.ready) return 'Following it back the way a stranger would…'
-  return isHeld(buy) ? 'The buy is on hold, because a stranger could trace this wallet:' : `Stranger Test passed. ${departure(buy)}`
+  return isHeld(buy) ? verdict(buy) : `${verdict(buy)} ${departure(buy)}`
 }
 
 /** The parts of an order leave at different times, so nobody can tell that they belong together. */

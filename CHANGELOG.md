@@ -28,6 +28,7 @@ What changed in Unseeno, newest first. Everything listed here is live on https:/
 - **Wallet guide:** it suggested moving profits to another fresh wallet, which ties the two together. It now says to use a new deposit address at your exchange.
 - **Mission news:** one mission that could not be read held up the news about all the others.
 - **Trade list:** it said "0 wallets" while it was still looking them up.
+- **Buy anyway:** if you bought in spite of the Stranger Test, the card said that the test had passed. It now says that a stranger could trace the wallet.
 
 ## v0.5: The Stranger Test (27 December 2026)
 
