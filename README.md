@@ -69,7 +69,13 @@ The first time, put these files into `/opt/unseeno` yourself. The script never t
 
 The VPS also runs other projects. Ours lives in `/opt/unseeno` with four containers and no open port: `unseeno-web` serves the pages, `unseeno-market` prices under `/market`, `unseeno-api` the API under `/api`, and `unseeno-engine` runs the agents. The server's Traefik finds the website through the labels in `deploy/compose.yaml`. Keep every name there starting with `unseeno`, because Traefik shares names between projects. The website keeps no visitor log, and the last three releases stay on the server.
 
-Every six hours the API copies all credits into `/opt/unseeno/data/backups` and keeps the last two. Orders, diaries and deals are left out on purpose, because people are told that those get erased. The copies are on the same disk, so they help against a damaged database, not against a dead disk. The wallets that claimed holder credits that day are left out too, so after a restore they could claim once more. To restore a copy, stop `api` and `engine`, put it in place of `data/unseeno.db`, delete `unseeno.db-wal` and `unseeno.db-shm`, and start them again. Credits spent since that copy count as unspent again.
+Every six hours the API copies all credits into `/opt/unseeno/data/backups` and keeps the last two. Orders, diaries and deals are left out on purpose, because people are told that those get erased. These copies are on the same disk as the database, so they don’t survive a dead disk. The wallets that claimed holder credits that day are left out too, so after a restore they could claim once more. To restore a copy, stop `api` and `engine`, put it in place of `data/unseeno.db`, delete `unseeno.db-wal` and `unseeno.db-shm`, and start them again. Credits spent since that copy count as unspent again.
+
+Another computer can keep encrypted copies outside the server. Put `BACKUP_SERVER`, `BACKUP_SSH_KEY`, `BACKUP_FOLDER` and `BACKUP_KEYS` in `backend/secrets/live/backup.env`, then run these in `backend/` with `node --env-file=secrets/live/backup.env scripts/off-server-backup.ts`:
+
+- `keys` creates the key pair once. Without it, nobody can open the copies.
+- `fetch` downloads and encrypts the newest copy, keeps the last two, and writes the result to `last-run.txt`. Schedule it every hour.
+- `open <file> <to>` decrypts a copy.
 
 To take it offline, run `docker compose down` in `/opt/unseeno`.
 

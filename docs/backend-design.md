@@ -130,7 +130,7 @@ The engine pairs two opposite orders whose triggers hold and settles both in one
 
 ## Data deletion
 
-Finished agent rules and expired OTC deals are erased from the database file and its write-ahead log (`purgeDeleted`). If the other process is reading at that moment, the API completes the erasure within about a minute. Ended jobs disappear completely after their last day. The API copies only `sessions`, `chat_holds` and `spent_credits` every six hours (`backUpCredits`), so its own backups never hold a rule or a deal. They are on the same disk and don’t survive its loss. Hostinger also copies the whole server about once a week and keeps two copies. Those hold the database and the engine’s key, so a rule can outlive its erasure there by about two weeks.
+Finished agent rules and expired OTC deals are erased from the database file and its write-ahead log (`purgeDeleted`). If the other process is reading at that moment, the API completes the erasure within about a minute. Ended jobs disappear completely after their last day. The API copies only `sessions`, `chat_holds` and `spent_credits` every six hours (`backUpCredits`), so its own backups never hold a rule or a deal. `scripts/off-server-backup.ts` seals the newest one to a key of its own and keeps it on another computer. Hostinger also copies the whole server about once a week and keeps two copies. Those hold the database and the engine’s key, so a rule can outlive its erasure there by about two weeks.
 
 ## Privacy limits to state openly to users
 

@@ -8,7 +8,7 @@ What changed in Unseeno, newest first. Everything listed here is live on https:/
 - The Stranger Test now compares amounts and times across your wallets. If money leaves one of them and nearly the same amount comes into another within a day, the buy stays on hold, because a stranger could match the two.
 - While a new wallet waits for money, its card warns you when the amount is too close to what you sent out that day, and says how long to wait.
 - Sending out nearly the same amount from two wallets within a day gets a warning first.
-- The server copies loaded credits every six hours, so a damaged database doesn’t take them with it. The copies hold no orders and no wallet addresses.
+- The server copies loaded credits every six hours, so a damaged database doesn’t take them with it. The copies hold no orders and no wallet addresses, and the last two are also kept encrypted outside the server.
 
 ### Changed
 - The docs said that the database is never backed up. They now describe the copies of credits, and the weekly copy of the whole server that our hosting company makes.

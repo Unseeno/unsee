@@ -25,7 +25,12 @@ export function backUpCredits(databaseFile: string, now: Date): string {
   }
   renameSync(unfinished, file)
 
-  const copies = readdirSync(folder).filter((name) => name.startsWith(prefix) && name.endsWith('.db')).sort()
-  for (const name of copies.slice(0, -KEPT)) rmSync(join(folder, name))
+  keepNewest(folder, prefix, '.db')
   return file
+}
+
+/** Deletes all backups but the last ones. Their names start with the same words and sort by time. */
+export function keepNewest(folder: string, prefix: string, suffix: string): void {
+  const copies = readdirSync(folder).filter((name) => name.startsWith(prefix) && name.endsWith(suffix)).sort()
+  for (const name of copies.slice(0, -KEPT)) rmSync(join(folder, name))
 }
