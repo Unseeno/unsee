@@ -21,12 +21,18 @@ const PROBES = 8n
 const MAX_PAYMENTS = 8
 const MAX_MOVES = 12
 
-/** Finds out who put money into a wallet. A payer that `isUnseen` stands for payments the search didn't reach. */
-export async function findPayers(ledger: Ledger, wallet: Address, blocksPerDay: number): Promise<Payer[]> {
+/** One payment into a wallet, `age` blocks ago. */
+export interface Payment {
+  amount: bigint
+  age: number
+}
+
+/** Finds out who put money into a wallet, how much and when. A payer that `isUnseen` stands for payments the search didn't reach. */
+export async function followMoney(ledger: Ledger, wallet: Address, blocksPerDay: number): Promise<{ payers: Payer[]; payments: Payment[] }> {
   const head = await ledger.head()
   const start = await findEmptyDay(ledger, wallet, head, MAX_DAYS * BigInt(blocksPerDay))
-  if (start === undefined) return [{ isUnseen: true }]
-  const { senders, isUnclear, isUnseen } = await followPayments(ledger, wallet, start, head)
+  if (start === undefined) return { payers: [{ isUnseen: true }], payments: [] }
+  const { senders, payments, isUnclear, isUnseen } = await followPayments(ledger, wallet, start, head)
 
   const yesterday = head > BigInt(blocksPerDay) ? head - BigInt(blocksPerDay) : 0n
   const known = await Promise.all(
@@ -35,11 +41,12 @@ export async function findPayers(ledger: Ledger, wallet: Address, blocksPerDay: 
       return { address, sentEver, sentToday: sentEver - sentBefore }
     }),
   )
-  return [...known, ...(isUnclear ? [{}] : []), ...(isUnseen ? [{ isUnseen: true } as const] : [])]
+  return { payers: [...known, ...(isUnclear ? [{}] : []), ...(isUnseen ? [{ isUnseen: true } as const] : [])], payments }
 }
 
 interface Trail {
   senders: Map<string, Address>
+  payments: Payment[]
   isUnclear: boolean
   isUnseen: boolean
 }
@@ -52,26 +59,27 @@ async function followPayments(ledger: Ledger, wallet: Address, start: bigint, he
   const senders = new Map<string, Address>()
   const note = (payers: readonly Address[]) => payers.forEach((payer) => senders.set(payer.toLowerCase(), payer))
   const moves = await ledger.sentBy(wallet, head)
-  if (moves > MAX_MOVES) return { senders, isUnclear: false, isUnseen: true }
+  const payments: Payment[] = []
+  if (moves > MAX_MOVES) return { senders, payments, isUnclear: false, isUnseen: true }
 
   let isUnclear = false
-  let payments = 0
   for (let from = start, moved = 0; ; ) {
     const move = moved < moves ? await firstBlockWhere(from, head, async (block) => (await ledger.sentBy(wallet, block)) > moved) : undefined
     const end = move === undefined ? head : move - 1n
     for (const heldAt of [ledger.etherAt, ledger.wrappedAt]) {
       const total = await heldAt(wallet, end)
       for (let block = from, held = await heldAt(wallet, from); held < total; ) {
-        if (++payments > MAX_PAYMENTS) return { senders, isUnclear, isUnseen: true }
+        if (payments.length === MAX_PAYMENTS) return { senders, payments, isUnclear, isUnseen: true }
         const before = held
         block = await firstBlockWhere(block, end, async (candidate) => (await heldAt(wallet, candidate)) > before)
         const [amount, payers] = await Promise.all([heldAt(wallet, block), ledger.payersIn(block, wallet)])
+        payments.push({ amount: amount - before, age: Number(head - block) })
         held = amount
         isUnclear ||= payers.length === 0
         note(payers)
       }
     }
-    if (move === undefined) return { senders, isUnclear, isUnseen: false }
+    if (move === undefined) return { senders, payments, isUnclear, isUnseen: false }
     const [movedBy, payers] = await Promise.all([ledger.sentBy(wallet, move), ledger.payersIn(move, wallet)])
     note(payers)
     from = move

@@ -78,7 +78,7 @@
           <ul>
             <li>It follows up to 8 payments into a wallet, up to 60 days back, and looks at how much each sender paid out on the last day. If there are more or older ones, it says so and holds the buy. WETH that comes in and leaves again between two moves of the wallet can slip past it. It has no list of exchanges, so a busy sender could also be something else.</li>
             <li>When money comes out of a contract, it can’t tell who started that payment, unless this page carried it over itself.</li>
-            <li>It doesn’t compare times and amounts across all wallets. A passed test means that no simple trail leads to you, not that nobody could ever find one.</li>
+            <li>It compares amounts and times only for payments you sent out with this app, from this browser, within a day and within 3%. It doesn’t notice when several payments add up to an earlier one. A passed test means that no simple trail leads to you, not that nobody could ever find one.</li>
           </ul>
           <h3>What gives you away</h3>
           <ul>

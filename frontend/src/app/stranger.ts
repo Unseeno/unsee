@@ -1,4 +1,5 @@
 import type { Address } from 'viem'
+import { findTwin, hoursLeft } from './twins.ts'
 
 /** Someone who put money into a wallet. Without an address it came out of a contract, such as a bridge, or the search didn’t reach it. */
 export type Payer = { address: Address; sentToday: number; sentEver: number; isUnseen?: undefined } | { address?: undefined; isUnseen?: true }
@@ -9,6 +10,9 @@ export interface SentMoney {
   to: Address
   /** Unix time in milliseconds. */
   at: number
+  /** Missing in payments from before the app remembered it. */
+  amount?: bigint
+  token?: Address
 }
 
 /** What the app knows and a stranger would love to. */
@@ -56,8 +60,16 @@ export function judgeMoney(wallet: Address, payers: readonly Payer[], { own, pai
   })
 }
 
+interface PlannedPayment {
+  amount: bigint
+  token: Address
+  /** Everything the visitor's wallets sent out before. */
+  sent: readonly SentMoney[]
+  now: number
+}
+
 /** Looks at a payment before it is made. */
-export function judgeTransfer(from: Address, to: Address, { own, paidBy, sent, now }: Secrets & { sent: readonly SentMoney[]; now: number }): Finding[] {
+export function judgeTransfer(from: Address, to: Address, { own, paidBy, sent, now, amount, token }: Secrets & PlannedPayment): Finding[] {
   if (includes(own, to)) return [{ isTrace: true, text: 'That address is one of your own wallets here. The payment ties the two together for good.' }]
   const findings: Finding[] = []
   const senders = Object.entries(paidBy).find(([wallet]) => isSame(wallet as Address, from))?.[1] ?? []
@@ -68,7 +80,10 @@ export function judgeTransfer(from: Address, to: Address, { own, paidBy, sent, n
   if (others.some((payment) => isSame(payment.to, to))) {
     findings.push({ isTrace: true, text: 'Another of your wallets has sent money to that address, so the two would belong together. Ask for a new deposit address.' })
   }
-  if (others.some(({ at }) => now - at < HOUR)) {
+  const twin = findTwin(from, token, { amount, at: now }, sent)
+  if (twin) {
+    findings.push({ isTrace: true, text: `Another of your wallets sent out nearly the same amount less than a day ago, and a stranger could match the two. Send a clearly different amount, or wait ${hoursLeft(twin, now)}.` })
+  } else if (others.some(({ at }) => now - at < HOUR)) {
     findings.push({ isTrace: false, text: 'Another of your wallets sent money out within the last hour. Wallets that empty together look like one person, so wait a while.' })
   }
   return findings

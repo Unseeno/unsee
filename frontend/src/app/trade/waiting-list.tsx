@@ -1,4 +1,4 @@
-import { waitingBuys, type WaitingBuy } from '../belongings.ts'
+import { sentMoney, waitingBuys, type WaitingBuy } from '../belongings.ts'
 import { exactAmount } from '../chain.ts'
 import { amountToSend, ENTRIES, type Crossing } from '../entry.ts'
 import { Findings } from '../findings.tsx'
@@ -7,6 +7,7 @@ import { totalOf } from '../order.ts'
 import { CopyButton, Problem, useAction } from '../parts.tsx'
 import { isHeld } from '../stranger.ts'
 import { ETH } from '../tokens.ts'
+import { warnAboutAmount } from '../twins.ts'
 import { plural } from '../units.ts'
 import { switchTo } from '../wallet.ts'
 import { acceptTraces, crossingProblems, dropBuy, failures, isWorthBuying, leaving, received, sendBuy, settleForLess } from '../waiting-buys.ts'
@@ -56,6 +57,7 @@ function WaitingCard({ buy }: { buy: WaitingBuy }) {
                 <CopyButton text={wallet}>Copy the address</CopyButton>
                 <CopyButton text={amount}>Copy the amount</CopyButton>
               </div>
+              <Problem>{warnAboutAmount(wallet, missing, sentMoney.value, Date.now())}</Problem>
               <p>
                 Exchange doesn’t know Ink? Withdraw <strong>{exactAmount(amountToSend(missing), ETH)} ETH</strong> on {listNames(ENTRIES)} to the same address.
                 This page tests it there and carries it over.

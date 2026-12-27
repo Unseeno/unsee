@@ -2,6 +2,13 @@
 
 What changed in Unseeno, newest first. Everything listed here is live on https://unseeno.com/.
 
+## v0.6: Amounts and timing (27 December 2026)
+
+### New
+- The Stranger Test now compares amounts and times across your wallets. If money leaves one of them and nearly the same amount comes into another within a day, the buy stays on hold, because a stranger could match the two.
+- While a new wallet waits for money, its card warns you when the amount is too close to what you sent out that day, and says how long to wait.
+- Sending out nearly the same amount from two wallets within a day gets a warning first.
+
 ## v0.5: The Stranger Test (27 December 2026)
 
 ### New

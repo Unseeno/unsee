@@ -79,9 +79,9 @@ export async function unwrap(amount: bigint): Promise<void> {
 
 const NO_DATA: Hex = '0x'
 
-export async function transfer(token: Token, amount: bigint, to: Address): Promise<void> {
-  if (token === ETH) await send({ target: to, value: amount, data: NO_DATA })
-  else await send({ target: token.address, value: 0n, data: encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [to, amount] }) })
+export async function transfer(token: Token, amount: bigint, to: Address, onSent: () => void): Promise<void> {
+  if (token === ETH) await send({ target: to, value: amount, data: NO_DATA }, { onSent })
+  else await send({ target: token.address, value: 0n, data: encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [to, amount] }) }, { onSent })
 }
 
 export function remember(token: Token): void {

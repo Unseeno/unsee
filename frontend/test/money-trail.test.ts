@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Address } from 'viem'
-import { findPayers, type Ledger } from '../src/app/money-trail.ts'
+import { followMoney, type Ledger } from '../src/app/money-trail.ts'
 
 const WALLET = '0x00000000000000000000000000000000000000aa'
 const EXCHANGE: Address = '0x00000000000000000000000000000000000000e1'
@@ -39,10 +39,11 @@ function ledgerOf(payments: Payment[], { head = 3_000_000, moves = [] as number[
   return ledger
 }
 
-const addressesOf = async (ledger: Ledger) => (await findPayers(ledger, WALLET, BLOCKS_PER_DAY)).map(({ address }) => address)
+const payersOf = async (...args: Parameters<typeof followMoney>) => (await followMoney(...args)).payers
+const addressesOf = async (ledger: Ledger) => (await payersOf(ledger, WALLET, BLOCKS_PER_DAY)).map(({ address }) => address)
 
 test('finds who paid a new wallet, and how much else that sender does', async () => {
-  const [payer, ...others] = await findPayers(ledgerOf([{ block: 2_999_990, amount: 5n, by: EXCHANGE }]), WALLET, BLOCKS_PER_DAY)
+  const [payer, ...others] = await payersOf(ledgerOf([{ block: 2_999_990, amount: 5n, by: EXCHANGE }]), WALLET, BLOCKS_PER_DAY)
   assert.deepEqual(others, [])
   assert.equal(payer!.address, EXCHANGE)
   assert.equal(payer!.sentToday, 900)
@@ -50,7 +51,7 @@ test('finds who paid a new wallet, and how much else that sender does', async ()
 
 test('finds every payment before the first move, without reading every block', async () => {
   const ledger = ledgerOf([{ block: 2_500_000, amount: 5n, by: EXCHANGE }, { block: 2_900_000, amount: 7n, by: FRIEND }])
-  const payers = await findPayers(ledger, WALLET, BLOCKS_PER_DAY)
+  const payers = await payersOf(ledger, WALLET, BLOCKS_PER_DAY)
   assert.deepEqual(payers.map(({ address }) => address), [EXCHANGE, FRIEND])
   assert.ok(ledger.reads < 400, `${ledger.reads} reads`)
 })
@@ -74,26 +75,31 @@ test('a payment in the same block as a move isn’t missed', async () => {
 
 test('says so when there are more payments than it follows', async () => {
   const many = Array.from({ length: 30 }, (_, index) => ({ block: 2_900_000 + index * 1_000, amount: 1n, by: EXCHANGE }))
-  const payers = await findPayers(ledgerOf(many), WALLET, BLOCKS_PER_DAY)
+  const payers = await payersOf(ledgerOf(many), WALLET, BLOCKS_PER_DAY)
   assert.equal(payers.some(({ isUnseen }) => isUnseen), true)
   const busy = ledgerOf([{ block: 2_500_000, amount: 5n, by: EXCHANGE }], { moves: Array.from({ length: 40 }, (_, index) => 2_600_000 + index * 5_000) })
-  assert.equal((await findPayers(busy, WALLET, BLOCKS_PER_DAY)).some(({ isUnseen }) => isUnseen), true)
+  assert.equal((await payersOf(busy, WALLET, BLOCKS_PER_DAY)).some(({ isUnseen }) => isUnseen), true)
 })
 
 test('a payment out of a contract has no sender', async () => {
-  assert.deepEqual(await findPayers(ledgerOf([{ block: 2_999_000, amount: 5n }]), WALLET, BLOCKS_PER_DAY), [{}])
+  assert.deepEqual(await payersOf(ledgerOf([{ block: 2_999_000, amount: 5n }]), WALLET, BLOCKS_PER_DAY), [{}])
 })
 
 test('the same sender counts once', async () => {
   const twice = ledgerOf([{ block: 2_999_000, amount: 5n, by: FRIEND }, { block: 2_999_500, amount: 5n, by: FRIEND }])
-  assert.equal((await findPayers(twice, WALLET, BLOCKS_PER_DAY)).length, 1)
+  assert.equal((await payersOf(twice, WALLET, BLOCKS_PER_DAY)).length, 1)
 })
 
 test('an empty wallet has no payers', async () => {
-  assert.deepEqual(await findPayers(ledgerOf([]), WALLET, BLOCKS_PER_DAY), [])
+  assert.deepEqual(await payersOf(ledgerOf([]), WALLET, BLOCKS_PER_DAY), [])
 })
 
 test('a wallet whose past goes too far back has payers this test can’t see', async () => {
   const old = ledgerOf([{ block: 5, amount: 5n, by: FRIEND }], { head: 30_000_000 })
-  assert.deepEqual(await findPayers(old, WALLET, BLOCKS_PER_DAY), [{ isUnseen: true }])
+  assert.deepEqual(await payersOf(old, WALLET, BLOCKS_PER_DAY), [{ isUnseen: true }])
+})
+
+test('knows when each payment came in, and how much it was', async () => {
+  const ledger = ledgerOf([{ block: 2_500_000, amount: 5n, by: EXCHANGE }, { block: 2_700_000, amount: 3n, by: FRIEND }], { moves: [2_600_000] })
+  assert.deepEqual((await followMoney(ledger, WALLET, BLOCKS_PER_DAY)).payments, [{ amount: 5n, age: 500_000 }, { amount: 3n, age: 300_000 }])
 })

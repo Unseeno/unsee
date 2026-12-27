@@ -268,7 +268,7 @@ function SendOut() {
 
 function askTransfer(token: Token, amount: bigint, to: Address): void {
   const from = account.value!
-  const findings = testTransfer(from, to)
+  const findings = testTransfer(from, to, token.address, amount)
   const isTraced = findings.some(({ isTrace }) => isTrace)
   ask({
     title: isTraced ? 'This would give you away' : `Send ${describeAmount(amount, token)} to ${shortAddress(to)}`,
@@ -276,10 +276,8 @@ function askTransfer(token: Token, amount: bigint, to: Address): void {
     visible: [...findings.map(({ text }) => text), `This wallet sent ${describeAmount(amount, token)} to ${to}.`, 'If people know that address is yours, they now know this wallet is too, with every trade it made.'],
     note: 'Check that the other side takes this token on Ink. Nobody can bring a transfer back.',
     action: isTraced ? 'Send it anyway' : 'Send',
-    run: async () => {
-      await transfer(token, amount, to)
-      rememberTransfer(from, to)
-    },
+    // Remembered as soon as it is out, or closing the page would make the next test blind to it.
+    run: () => transfer(token, amount, to, () => rememberTransfer(from, to, token.address, amount)),
   })
 }
 

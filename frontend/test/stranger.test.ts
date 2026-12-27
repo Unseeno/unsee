@@ -11,6 +11,8 @@ const exchange = { address: SHOP as Address, sentToday: 900, sentEver: 50_000 }
 const quiet = { address: SHOP as Address, sentToday: 1, sentEver: 40 }
 const world = { own: [A, B, MINE] as const, paidBy: {} }
 
+const payment = { amount: 5n, token: SHOP as Address }
+
 const traces = (findings: readonly { isTrace: boolean }[]) => findings.filter(({ isTrace }) => isTrace).length
 
 test('money from a busy sender leaves no trace, and the finding names the real number', () => {
@@ -50,27 +52,27 @@ test('money out of a contract is said to be unclear, and not called safe', () =>
 })
 
 test('sending to another wallet of yours is a trace', () => {
-  assert.equal(traces(judgeTransfer(A, MINE, { own: world.own, paidBy: {}, sent: [], now: 0 })), 1)
+  assert.equal(traces(judgeTransfer(A, MINE, { ...payment, own: world.own, paidBy: {}, sent: [], now: 0 })), 1)
 })
 
 test('two wallets that pay into one address are tied together', () => {
   const sent = [{ from: B, to: SHOP, at: 0 }] as const
-  assert.equal(traces(judgeTransfer(A, SHOP, { own: world.own, paidBy: {}, sent, now: 9e9 })), 1)
-  assert.equal(traces(judgeTransfer(B, SHOP, { own: world.own, paidBy: {}, sent, now: 9e9 })), 0)
+  assert.equal(traces(judgeTransfer(A, SHOP, { ...payment, own: world.own, paidBy: {}, sent, now: 9e9 })), 1)
+  assert.equal(traces(judgeTransfer(B, SHOP, { ...payment, own: world.own, paidBy: {}, sent, now: 9e9 })), 0)
 })
 
 test('money that goes back to its sender is stopped, because an exchange would not credit it', () => {
-  const findings = judgeTransfer(A, SHOP, { own: world.own, paidBy: { [A]: [SHOP] }, sent: [], now: 0 })
+  const findings = judgeTransfer(A, SHOP, { ...payment, own: world.own, paidBy: { [A]: [SHOP] }, sent: [], now: 0 })
   assert.equal(traces(findings), 1)
   assert.match(findings[0]!.text, /deposit address/)
 })
 
 test('two wallets that empty within the hour get a hint', () => {
   const sent = [{ from: B, to: MINE, at: 1_000 }] as const
-  const soon = judgeTransfer(A, SHOP, { own: world.own, paidBy: {}, sent, now: 1_000 + 60_000 })
+  const soon = judgeTransfer(A, SHOP, { ...payment, own: world.own, paidBy: {}, sent, now: 1_000 + 60_000 })
   assert.equal(traces(soon), 0)
   assert.equal(soon.length, 1)
-  assert.equal(judgeTransfer(A, SHOP, { own: world.own, paidBy: {}, sent, now: 1_000 + 3 * 3_600_000 }).length, 0)
+  assert.equal(judgeTransfer(A, SHOP, { ...payment, own: world.own, paidBy: {}, sent, now: 1_000 + 3 * 3_600_000 }).length, 0)
 })
 
 test('a buy waits for its owner when a stranger could trace its money', () => {
